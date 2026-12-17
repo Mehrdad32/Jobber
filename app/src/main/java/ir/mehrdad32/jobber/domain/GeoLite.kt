@@ -50,6 +50,43 @@ internal class GeoResolver(private val state: GeoState) {
     private val byId = state.places.associateBy { it.id }
     private val byName = state.places.groupBy { geoKey(it.name) }
     private val cache = mutableMapOf<String, GeoEstimate?>()
+    private val builtInAliases = mapOf(
+        geoKey("آفریقا") to geoKey("جردن"),
+        geoKey("نلسون ماندلا") to geoKey("جردن"),
+        geoKey("بلوار نلسون ماندلا") to geoKey("جردن"),
+        geoKey("Jordan") to geoKey("جردن"),
+        geoKey("Africa") to geoKey("جردن"),
+        geoKey("Nelson Mandela") to geoKey("جردن"),
+        geoKey("عباس آباد") to geoKey("عباس آباد (بهشتی)"),
+        geoKey("بهشتی") to geoKey("عباس آباد (بهشتی)"),
+        geoKey("شهید بهشتی") to geoKey("عباس آباد (بهشتی)"),
+        geoKey("Abbas Abad") to geoKey("عباس آباد (بهشتی)"),
+        geoKey("Beheshti") to geoKey("عباس آباد (بهشتی)"),
+        geoKey("ونک") to geoKey("میدان ونک"),
+        geoKey("Vanak") to geoKey("میدان ونک"),
+        geoKey("Seyed Khandan") to geoKey("سید خندان"),
+        geoKey("صادقیه") to geoKey("فلکه دوم صادقیه"),
+        geoKey("آریاشهر") to geoKey("فلکه دوم صادقیه"),
+        geoKey("هفت تیر") to geoKey("میدان هفت تیر"),
+        geoKey("آرژانتین") to geoKey("میدان آرژانتین"),
+        geoKey("فاطمی") to geoKey("میدان فاطمی(جهاد)"),
+        geoKey("جهاد") to geoKey("میدان فاطمی(جهاد)"),
+        geoKey("Saadat Abad") to geoKey("سعادت آباد"),
+        geoKey("Punak") to geoKey("پونک"),
+        geoKey("شهرک قدس") to geoKey("شهرک غرب"),
+        geoKey("Shahrak Gharb") to geoKey("شهرک غرب"),
+        geoKey("Mirdamad") to geoKey("میرداماد"),
+        geoKey("Jannat Abad") to geoKey("جنت آباد"),
+        geoKey("تهرانپارس") to geoKey("میدان فلکه یکم تهرانپارس"),
+        geoKey("باغ فیض") to geoKey("میدان باغ فیض"),
+        geoKey("هروی") to geoKey("میدان هروی"),
+        geoKey("رسالت") to geoKey("میدان رسالت"),
+        geoKey("فردوسی") to geoKey("میدان فردوسی"),
+        geoKey("انقلاب") to geoKey("میدان انقلاب"),
+        geoKey("آزادی") to geoKey("میدان آزادی"),
+        geoKey("ولیعصر") to geoKey("میدان ولیعصر"),
+        geoKey("ولی عصر") to geoKey("میدان ولیعصر")
+    )
 
     fun resolve(job: Job): GeoEstimate? {
         val key = geoMappingKey(job)
@@ -65,10 +102,15 @@ internal class GeoResolver(private val state: GeoState) {
 
     private fun auto(job: Job): GeoPlace? {
         if (!isTehran(job.city) || !meaningfulRegion(job.region)) return null
-        fun exact(s: String) = byName[geoKey(s)].orEmpty()
+        fun exact(s: String): List<GeoPlace> {
+            val key = geoKey(s)
+            val direct = byName[key].orEmpty()
+            if (direct.isNotEmpty()) return direct
+            return byName[builtInAliases[key]].orEmpty()
+        }
         val full = exact(job.region)
         if (full.isNotEmpty()) return full.singleOrNull()
-        val candidates = job.region.split('،', ',', ';', '؛', '/', '|')
+        val candidates = job.region.split('،', ',', ';', '؛', '/', '|', '(', ')')
             .filter(::meaningfulRegion).flatMap(::exact).distinctBy { it.id }
         return candidates.singleOrNull()
     }

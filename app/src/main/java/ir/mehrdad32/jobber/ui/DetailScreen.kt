@@ -13,11 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ir.mehrdad32.jobber.R
 import ir.mehrdad32.jobber.JobberViewModel
 import ir.mehrdad32.jobber.data.JobRow
 import ir.mehrdad32.jobber.data.ApplicationRow
-import ir.mehrdad32.jobber.domain.JobDetails
+import ir.mehrdad32.jobber.domain.*
 import ir.mehrdad32.jobber.domain.GeoState
 import ir.mehrdad32.jobber.domain.GeoEstimate
 import ir.mehrdad32.jobber.domain.sourceLabel
@@ -28,7 +29,7 @@ import ir.mehrdad32.jobber.domain.needsEnglishTranslation
 internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewModel.DetailState,
     jalali: Boolean, translation: JobberViewModel.TranslationState,
     translate: () -> Unit, shareText: (String) -> Unit, askChatGPT: (String) -> Unit,
-    geo: GeoState, estimate: GeoEstimate?, mapLocation: () -> Unit,
+    geo: GeoState, estimate: GeoEstimate?, mapLocation: () -> Unit, config: SearchConfig,
     back: () -> Unit, reload: () -> Unit, bookmark: () -> Unit,
     apply: () -> Unit, open: () -> Unit, share: () -> Unit) {
     val state = detail.takeIf { it.key == job.key }
@@ -37,10 +38,11 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
     val translated = tr?.takeIf { it.show }?.result
     val info = state?.result
     val canTranslate = listOf(job.title, info?.description.orEmpty(), info?.requirements.orEmpty()).any(::needsEnglishTranslation)
-    val fields = info?.fields.orEmpty()
+    val fields = info?.fields.orEmpty().filterNot { isMissingDisplay(it.second) }
+    val hasSalary = job.salaryMin != null || job.salaryMax != null
     val deadline = job.daysLeft?.let { "$it روز باقی‌مانده (آخرین دریافت)" }
         ?: fields.firstOrNull { it.first == "مهلت آگهی" }?.second?.let { "مهلت: ${JobDates.posted(it, jalali)}" }
-        ?: "مهلت نامشخص"
+
     val rawText = listOf(job.title, info?.description.orEmpty(), info?.requirements.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
     Scaffold(containerColor = c.background, topBar = {
         TopAppBar(title = { JobText("جزئیات فرصت", style = MaterialTheme.typography.titleMedium) },
@@ -71,19 +73,19 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                         JobText(translated?.title ?: job.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Column(Modifier.weight(0.65f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             JobText(job.company.ifBlank { "کارفرما نامشخص" }, style = MaterialTheme.typography.labelLarge)
-                            JobText(sourceLabel(job.source), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                            SourceChip(job.source)
                         }
                     }
                     HorizontalDivider(color = c.outlineVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (hasSalary) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             JobText("حقوق ماهانه", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                            JobText(salaryLabel(job), style = MaterialTheme.typography.titleMedium, color = c.primary)
+                            JobText(salaryLabel(job), style = MaterialTheme.typography.titleMedium, color = valueColor(salaryBand(job.salaryMin, job.salaryMax, config)))
                         }
                         Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             GeoLocationLine(job, estimate, geo, mapLocation, showMapping = true)
                             JobText(if (job.posted.isBlank()) "انتشار نامشخص" else "انتشار: ${JobDates.posted(job.posted, jalali)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                            JobText(deadline, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                            deadline?.let { JobText(it, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant) }
                         }
                     }
                     if (job.expired) MetaChip("منقضی")
@@ -105,7 +107,10 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                     fun value(label: String) = fields.firstOrNull { it.first == label }?.second
                         ?: if (label == "نوع همکاری") workLabel(job) else "نامشخص"
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        primary.forEach { label -> Fact(label, value(label), Modifier.weight(1f)) }
+                        primary.forEach { label ->
+                            val v = value(label)
+                            Fact(label, v, Modifier.weight(1f), if (label == "اندازه شرکت") companyBand(v, config) else ValueBand.NEUTRAL)
+                        }
                     }
                     HorizontalDivider(color = c.outlineVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,7 +138,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                             }
                         }
                         IconButton(onClick = { askChatGPT(analysisPrompt(job, info, jalali)) }) {
-                            Icon(painterResource(R.drawable.ic_chat), "این کار برای من چطوری هست هوشی؟", tint = c.primary)
+                            Icon(painterResource(R.drawable.ic_robot), "این کار برای من چطوری هست هوشی؟", tint = c.primary)
                         }
                     }
                     if (tr?.loading == true) {
@@ -162,10 +167,10 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
 }
 
 @Composable
-private fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
+private fun Fact(label: String, value: String, modifier: Modifier = Modifier, band: ValueBand = ValueBand.NEUTRAL) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        JobText(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        JobText(value, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, localizeDigits = label != "وب‌سایت شرکت")
+        JobText(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        JobText(value, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = valueColor(band), localizeDigits = label != "وب‌سایت شرکت")
     }
 }
 

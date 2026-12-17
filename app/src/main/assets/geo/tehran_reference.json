@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "source": "https://github.com/mhndev/iran-geography",
   "osmAttribution": "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright",
   "sourceBlobs": {
@@ -9,7 +9,7 @@
     "tehran_squares.json": "e49e93dcff23c447bc895aff42072d7461ccdcae",
     "iran_locations.json": "f29c4c4fe3ff452052f7e8376e2ed30632218cf5"
   },
-  "note": "Approximate named reference points, not neighborhood polygons or routing nodes. Median of matching named reference observations; groups with >2 km deviation omitted.",
+  "note": "Approximate named reference points, not neighborhood polygons or routing nodes. Median of matching named reference observations; groups with >2 km deviation omitted. v2 adds explicitly sourced reference intersections and selected landmarks; long street points are representative only.",
   "places": [
     {
       "id": "ref:آجودانیه",
@@ -68,6 +68,14 @@
       "kind": "نقطه مرجع تقاطع"
     },
     {
+      "id": "ref:اشرفیاصفهانی",
+      "name": "اشرفی اصفهانی",
+      "lat": 35.778394,
+      "lon": 51.33558,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: سیمون بولیوار اشرفی اصفهانی"
+    },
+    {
       "id": "ref:اقدسیه",
       "name": "اقدسیه",
       "lat": 35.80166,
@@ -117,6 +125,14 @@
       "kind": "نقطه مرجع محله"
     },
     {
+      "id": "ref:پاسداران",
+      "name": "پاسداران",
+      "lat": 35.793944,
+      "lon": 51.476647,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: پاسداران دستواره"
+    },
+    {
       "id": "ref:پرستار",
       "name": "پرستار",
       "lat": 35.6899,
@@ -145,6 +161,22 @@
       "kind": "نقطه مرجع میدان"
     },
     {
+      "id": "ref:تهرانویلا",
+      "name": "تهران ویلا",
+      "lat": 35.719853,
+      "lon": 51.362759,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: ستارخان تهران ویلا"
+    },
+    {
+      "id": "ref:جردن",
+      "name": "جردن",
+      "lat": 35.764766,
+      "lon": 51.418895,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: آفریقا میرداماد"
+    },
+    {
       "id": "ref:جماران",
       "name": "جماران",
       "lat": 35.8121,
@@ -164,6 +196,46 @@
       "lat": 35.82612,
       "lon": 51.46503,
       "kind": "نقطه مرجع محله"
+    },
+    {
+      "id": "ref:جمهوری",
+      "name": "جمهوری",
+      "lat": 35.695525,
+      "lon": 51.404126,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: ولیعصر جمهوری"
+    },
+    {
+      "id": "ref:جنتآباد",
+      "name": "جنت آباد",
+      "lat": 35.757821,
+      "lon": 51.304184,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: جنت آباد 20 متری گلستان"
+    },
+    {
+      "id": "ref:جنتآبادجنوبی",
+      "name": "جنت آباد جنوبی",
+      "lat": 35.746821,
+      "lon": 51.303987,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: جنت آباد لاله"
+    },
+    {
+      "id": "ref:جنتآبادشمالی",
+      "name": "جنت آباد شمالی",
+      "lat": 35.768825,
+      "lon": 51.304353,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: جنت آباد گلستان"
+    },
+    {
+      "id": "ref:جنتآبادمرکزی",
+      "name": "جنت آباد مرکزی",
+      "lat": 35.757821,
+      "lon": 51.304184,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: جنت آباد 20 متری گلستان"
     },
     {
       "id": "ref:چهارصددستگاه",
@@ -192,6 +264,14 @@
       "lat": 35.74225,
       "lon": 51.59928,
       "kind": "نقطه مرجع محله"
+    },
+    {
+      "id": "ref:خالداسلامبولی",
+      "name": "خالد اسلامبولی",
+      "lat": 35.743292,
+      "lon": 51.411605,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: رسالت خالد اسلامبولی"
     },
     {
       "id": "ref:دارآباد",
@@ -227,6 +307,14 @@
       "lat": 35.67204,
       "lon": 51.47263,
       "kind": "نقطه مرجع محله"
+    },
+    {
+      "id": "ref:دماوند",
+      "name": "دماوند",
+      "lat": 35.725017,
+      "lon": 51.539181,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: رسالت دماوند"
     },
     {
       "id": "ref:دهقان",
@@ -285,6 +373,22 @@
       "kind": "نقطه مرجع تقاطع"
     },
     {
+      "id": "ref:ستارخان",
+      "name": "ستارخان",
+      "lat": 35.720008,
+      "lon": 51.359277,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: ستارخان ستارخان"
+    },
+    {
+      "id": "ref:سرو",
+      "name": "سرو",
+      "lat": 35.778241,
+      "lon": 51.31542,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: سیمون بولیوار سرو"
+    },
+    {
       "id": "ref:سعادتآباد",
       "name": "سعادت آباد",
       "lat": 35.79174,
@@ -306,11 +410,27 @@
       "kind": "نقطه مرجع محله"
     },
     {
+      "id": "ref:سهروردی",
+      "name": "سهروردی",
+      "lat": 35.731216,
+      "lon": 51.438582,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: شهید بهشتی سهروردی"
+    },
+    {
       "id": "ref:سیدخندان",
       "name": "سید خندان",
       "lat": 35.74232,
       "lon": 51.4457,
       "kind": "نقطه مرجع محله"
+    },
+    {
+      "id": "ref:شریعتی",
+      "name": "شریعتی",
+      "lat": 35.731397,
+      "lon": 51.44494,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: شریعتی شهید بهشتی"
     },
     {
       "id": "ref:شمسآباد",
@@ -348,6 +468,14 @@
       "kind": "نقطه مرجع محله"
     },
     {
+      "id": "ref:شهرکغرب",
+      "name": "شهرک غرب",
+      "lat": 35.7540147,
+      "lon": 51.3640961,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "way/221389998 مرکز تجاری کامپیوتر شهرک غرب"
+    },
+    {
       "id": "ref:شیخبهایی",
       "name": "شیخ بهایی",
       "lat": 35.75392,
@@ -369,6 +497,22 @@
       "kind": "نقطه مرجع محله"
     },
     {
+      "id": "ref:ظفر",
+      "name": "ظفر",
+      "lat": 35.76787,
+      "lon": 51.419803,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: آفریقا ظفر"
+    },
+    {
+      "id": "ref:عباسآبادبهشتی",
+      "name": "عباس آباد (بهشتی)",
+      "lat": 35.730171,
+      "lon": 51.427109,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: شهید بهشتی دکتر مفتح"
+    },
+    {
       "id": "ref:علموصنعت",
       "name": "علم و صنعت",
       "lat": 35.7335,
@@ -376,11 +520,27 @@
       "kind": "نقطه مرجع محله"
     },
     {
+      "id": "ref:فلسطین",
+      "name": "فلسطین",
+      "lat": 35.70136,
+      "lon": 51.402757,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: انقلاب فلسطین"
+    },
+    {
       "id": "ref:فلکهدومصادقیه",
       "name": "فلکه دوم صادقیه",
       "lat": 35.72208,
       "lon": 51.3353,
       "kind": "نقطه مرجع میدان"
+    },
+    {
+      "id": "ref:قائممقامفراهانی",
+      "name": "قائم مقام فراهانی",
+      "lat": 35.724022,
+      "lon": 51.419403,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: مطهری قائم مقام فراهانی"
     },
     {
       "id": "ref:قبا",
@@ -418,6 +578,30 @@
       "kind": "نقطه مرجع محله"
     },
     {
+      "id": "ref:کارگرشمالی",
+      "name": "کارگر شمالی",
+      "lat": 35.709365,
+      "lon": 51.389584,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: کارگر شمالی محمد علی صدوقی"
+    },
+    {
+      "id": "ref:کاشانی",
+      "name": "کاشانی",
+      "lat": 35.740456,
+      "lon": 51.303896,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: جنت آباد کاشانی"
+    },
+    {
+      "id": "ref:کامرانیه",
+      "name": "کامرانیه",
+      "lat": 35.801546,
+      "lon": 51.461392,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: دکتر لواسانی کامرانیه"
+    },
+    {
       "id": "ref:گاندی",
       "name": "گاندی",
       "lat": 35.75509,
@@ -444,6 +628,22 @@
       "lat": 35.77865,
       "lon": 51.32967,
       "kind": "نقطه مرجع تقاطع"
+    },
+    {
+      "id": "ref:مطهری",
+      "name": "مطهری",
+      "lat": 35.724022,
+      "lon": 51.419403,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: مطهری قائم مقام فراهانی"
+    },
+    {
+      "id": "ref:ملاصدرا",
+      "name": "ملاصدرا",
+      "lat": 35.756565,
+      "lon": 51.396392,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: شیخ بهایی ملاصدرا"
     },
     {
       "id": "ref:منظریه",
@@ -915,6 +1115,14 @@
       "kind": "نقطه مرجع میدان"
     },
     {
+      "id": "ref:میرداماد",
+      "name": "میرداماد",
+      "lat": 35.761943,
+      "lon": 51.421087,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: میرداماد مدرس"
+    },
+    {
       "id": "ref:میرزایشیرازی",
       "name": "میرزای شیرازی",
       "lat": 35.72172,
@@ -941,6 +1149,14 @@
       "lat": 35.8099,
       "lon": 51.47003,
       "kind": "نقطه مرجع محله"
+    },
+    {
+      "id": "ref:نیایش",
+      "name": "نیایش",
+      "lat": 35.774801,
+      "lon": 51.363374,
+      "kind": "نقطه مرجع تقریبی",
+      "reference": "tehran_intersection.json: پاکنژاد نیایش"
     },
     {
       "id": "ref:وحیدیه",

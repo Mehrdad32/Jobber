@@ -103,7 +103,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 DetailScreen(row, appMap[row.key], detail, config.jalali, translation,
                     translate = { vm.translate(row) },
                     shareText = { text -> share(text) }, askChatGPT = askChatGPT,
-                    geo = geo, estimate = resolver.resolve(row.job()), mapLocation = { mapJob(row) },
+                    geo = geo, estimate = resolver.resolve(row.job()), mapLocation = { mapJob(row) }, config = config,
                     back = { detailKey = null }, reload = { vm.loadDetails(row) },
                     bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
                     open = { open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
@@ -138,7 +138,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            icon = { Icon(icons[index], null) }, label = { JobText(label) })
+                            icon = { Icon(icons[index], label) })
                     }
                 } }
             ) { inset ->
@@ -369,14 +369,12 @@ internal fun workLabel(job: JobRow): String =
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 JobText(job.company.ifBlank { "کارفرما نامشخص" }, Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-                JobText(sourceLabel(job.source), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                SourceChip(job.source)
             }
             JobText(job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            GeoLocationLine(job, estimate, geo, mapLocation, suffix = workLabel(job))
+            GeoLocationLine(job, estimate, geo, mapLocation)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    JobText(salaryLabel(job), style = MaterialTheme.typography.labelMedium,
-                        color = if (job.salaryMin != null || job.salaryMax != null) c.primary else c.onSurfaceVariant)
                     application?.let { ApplicationChip(it.stage) }
                     if (job.expired) MetaChip("منقضی")
                 }
@@ -412,8 +410,18 @@ internal fun workLabel(job: JobRow): String =
     var jobVision by remember(config) { mutableStateOf(config.jobVisionEnabled) }
     var iranTalent by remember(config) { mutableStateOf(config.iranTalentEnabled) }
     var jobinja by remember(config) { mutableStateOf(config.jobinjaEnabled) }
+    var preferred by remember(config) { mutableStateOf(config.salaryPreferred.toString()) }
+    var high by remember(config) { mutableStateOf(config.salaryHigh.toString()) }
+    var small by remember(config) { mutableStateOf(config.companySmall.toString()) }
+    var medium by remember(config) { mutableStateOf(config.companyMedium.toString()) }
+    val preferredValue = preferred.asciiDigits().toLongOrNull()
+    val highValue = high.asciiDigits().toLongOrNull()
+    val smallValue = small.asciiDigits().toIntOrNull()
+    val mediumValue = medium.asciiDigits().toIntOrNull()
+    val bandsValid = preferredValue != null && highValue != null && preferredValue in 1L..10000L && highValue in (preferredValue + 1)..10000L &&
+        smallValue != null && mediumValue != null && smallValue in 1..100000 && mediumValue in smallValue..100000
     val valid = min.asciiDigits().toLongOrNull() in 0L..10000L && pages.asciiDigits().toIntOrNull() in 1..5 &&
-        terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent || jobinja)
+        terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent || jobinja) && bandsValid
     AlertDialog(onDismissRequest = close, title = { JobText("تنظیمات پایش") },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = openGeo, modifier = Modifier.fillMaxWidth()) { JobText("موقعیت منزل و نگاشت محله‌ها") }
@@ -428,6 +436,19 @@ internal fun workLabel(job: JobRow): String =
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(city == "tehran", { city = if (it) "tehran" else "" }); JobText("فقط تهران") }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(hide, { hide = it }); JobText("مخفی کردن دیده‌شده‌ها") }
             HorizontalDivider()
+            JobText("رنگ‌بندی حقوق و اندازه شرکت", style = MaterialTheme.typography.titleMedium)
+            JobText("حقوق (میلیون تومان): زیر مرز مطلوب نارنجی، کف حقوق بالا سبز؛ موارد مبهم خنثی.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BandField(preferred, { preferred = it }, "مرز مطلوب", Modifier.weight(1f))
+                BandField(high, { high = it }, "حقوق بالا", Modifier.weight(1f))
+            }
+            JobText("اندازه شرکت (نفر): کمتر از مرز اول قرمز، تا مرز دوم نارنجی، بیشتر سبز.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BandField(small, { small = it }, "مرز اول", Modifier.weight(1f))
+                BandField(medium, { medium = it }, "مرز دوم", Modifier.weight(1f))
+            }
+            if (!bandsValid) JobText("مرزهای رنگ‌بندی معتبر نیستند.", color = MaterialTheme.colorScheme.error)
+            HorizontalDivider()
             JobText("تقویم", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(jalali, { jalali = true }); JobText("شمسی")
                 RadioButton(!jalali, { jalali = false }); JobText("میلادی") }
@@ -438,8 +459,14 @@ internal fun workLabel(job: JobRow): String =
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobinja, { jobinja = it }); JobText("جابینجا (آزمایشی)") }
             TextButton(onClick = { terms = SearchConfig.DEFAULT_TERMS }) { JobText("بازنشانی عبارت‌های مدیریتی") }
         } }, confirmButton = { TextButton(enabled = valid, onClick = {
-            save(SearchConfig(terms, exclude, city, min.asciiDigits().toLong(), pages.asciiDigits().toInt(), hide, jalali, jobVision, iranTalent, jobinja))
+            save(SearchConfig(terms, exclude, city, min.asciiDigits().toLong(), pages.asciiDigits().toInt(), hide, jalali, jobVision, iranTalent, jobinja,
+                preferred.asciiDigits().toLong(), high.asciiDigits().toLong(), small.asciiDigits().toInt(), medium.asciiDigits().toInt()))
         }) { JobText("ذخیره") } }, dismissButton = { TextButton(onClick = close) { JobText("لغو") } })
+}
+@Composable private fun BandField(value: String, change: (String) -> Unit, label: String, modifier: Modifier) {
+    OutlinedTextField(value, change, modifier, singleLine = true, label = { JobText(label) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), visualTransformation = PersianDigitTransformation,
+        textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
 }
 @Composable private fun ManualDialog(initialUrl: String, close: () -> Unit, save: (String, String, String) -> Unit) {
     var title by remember(initialUrl) { mutableStateOf("") }

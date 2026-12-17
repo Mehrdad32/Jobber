@@ -23,7 +23,11 @@ data class SearchConfig(
     val jalali: Boolean = true,
     val jobVisionEnabled: Boolean = true,
     val iranTalentEnabled: Boolean = true,
-    val jobinjaEnabled: Boolean = true
+    val jobinjaEnabled: Boolean = true,
+    val salaryPreferred: Long = 150,
+    val salaryHigh: Long = 200,
+    val companySmall: Int = 10,
+    val companyMedium: Int = 50
 ) {
     fun keywords() = terms.lines().map(String::trim).filter(String::isNotBlank).distinct()
     companion object {

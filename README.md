@@ -1,6 +1,6 @@
 # Jobber | جابر
 
-Android job radar and application tracker, v0.5.0. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v0.5.1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -34,3 +34,6 @@ Compact job cards and details, display-only source filter, inline translation an
 
 ## v0.5.0 — Offline GeoLite
 140 approximate Tehran neighborhood/landmark reference points bundled in the APK (see app/src/main/assets/geo/SOURCES.md, attribution © OpenStreetMap contributors). Select a home neighborhood or enter WGS84 coordinates locally. Tap an ad location to map an unknown Tehran region to a known reference point or a custom point; overrides apply across sources to the exact normalized region label, or to the individual job when no usable Tehran region is provided. Edit/delete mappings in Geo settings. Estimates are Haversine distance × configurable factor (default 1.3), one-way, not actual motorcycle routing. Default colors green ≤5 km, yellow ≤12 km, orange >12 km, configurable. Unresolved locations have no invented distance. Persist home, custom points, and mappings in private preferences; cache resolution by normalized region in memory, invalidating on home or mapping change. No network request, new dependencies, or Room changes. OSM attribution in Geo settings. Coverage and route approximation require device/user validation. Automatic CI stays disabled.
+
+## v0.5.1
+Compact job list hides salary and contract; outlined source chips, icon-only navigation, robot analysis icon. Details omit undisclosed salary/deadline and login placeholders; key/value hierarchy; persisted configurable salary and employee count bands. Salary green only if disclosed minimum meets upper threshold (default 200 million toman); lower threshold default 150, known maximum below it orange. Company defaults <10 red, 10–50 orange, >50 green; ambiguous ranges neutral. GeoLite v2: 167 reference points and 35 curated aliases; original IDs and personal mappings preserved. No routing graph or API calls. No new dependency or Room migration. Build locally.
