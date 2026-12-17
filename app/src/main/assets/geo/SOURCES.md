@@ -10,3 +10,6 @@ Each new point carries the exact source reference. Long road names use a represe
 
 ## v3 correction
 Almahdi (District 5) now uses the named OSM neighborhood node https://www.openstreetmap.org/node/5637867282 (35.77414, 51.32798, verified via https://mapcarta.com/N5637867282). The previous point was not in District 5. Stable ID retained. Other reference points have not been comprehensively audited.
+
+## v4 reference-data quality corrections
+Three erroneous reference points corrected using explicitly identified public neighborhood nodes and a street reference (individual source links are in the asset). The remaining reference set is not comprehensively validated. A preliminary name-based comparison against public neighborhood boundaries identified additional ambiguous labels; a mismatch alone is insufficient to identify a correct point. No boundary geometry is included or redistributed. Stable IDs retained. Distances remain estimates, not road routing.

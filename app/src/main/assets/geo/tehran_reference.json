@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "source": "https://github.com/mhndev/iran-geography",
   "osmAttribution": "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright",
   "sourceBlobs": {
@@ -93,9 +93,10 @@
     {
       "id": "ref:الهیه",
       "name": "الهیه",
-      "lat": 35.57217,
-      "lon": 51.24269,
-      "kind": "نقطه مرجع محله"
+      "lat": 35.78986,
+      "lon": 51.4262,
+      "kind": "نقطه مرجع محله",
+      "reference": "OpenStreetMap node 5637867009; https://mapcarta.com/N5637867009"
     },
     {
       "id": "ref:امامت",
@@ -121,9 +122,10 @@
     {
       "id": "ref:بهداشت",
       "name": "بهداشت",
-      "lat": 35.76212,
-      "lon": 51.28988,
-      "kind": "نقطه مرجع محله"
+      "lat": 35.65694,
+      "lon": 51.33814,
+      "kind": "نقطه مرجع محله",
+      "reference": "OpenStreetMap node 5637867575; https://mapcarta.com/34076464"
     },
     {
       "id": "ref:پاسداران",
@@ -546,9 +548,10 @@
     {
       "id": "ref:قبا",
       "name": "قبا",
-      "lat": 35.74933,
-      "lon": 51.26658,
-      "kind": "نقطه مرجع محله"
+      "lat": 35.761444,
+      "lon": 51.44975,
+      "kind": "نقطه مرجع خیابان",
+      "reference": "Wikidata Q126324954; https://commons.wikimedia.org/wiki/Category:Qoba_Street_(Tehran); representative street coordinate, not neighborhood centroid"
     },
     {
       "id": "ref:قرنی",

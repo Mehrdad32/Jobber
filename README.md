@@ -58,3 +58,6 @@ Add persisted local radar view options: default order, nearest estimated distanc
 
 ## v0.7.0
 Add experimental Quera Magnet public-page adapter, independently enabled in settings (off by default). Direct HTTPS to Quera, discover current Next.js build ID, retry once after stale data-route 404, parse job list and details, preserve unknown neighborhood/salary, report malformed responses. Endpoint and response structure references: https://github.com/sepehr071/quera-mcp (protocol observations only; independent Kotlin implementation, no bundled MCP code). Tehran filter value 118 from public filter metadata. No extra dependency or migration. Known location tap no longer opens mapping; long press edits, unresolved location tap maps. Add icons to all main overflow entries. Tests use synthetic data; live connectivity not verified. Manual CI only.
+
+## v0.7.1
+Correct three verified geographic reference-data errors, retain stable IDs and existing local mappings. A preliminary reference audit is not full validation; remaining ambiguous names require independent verification. No dependencies or database migration. Manual CI only.
