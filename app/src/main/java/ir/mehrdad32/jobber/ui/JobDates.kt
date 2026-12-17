@@ -2,8 +2,6 @@ package ir.mehrdad32.jobber.ui
 
 import android.icu.util.Calendar
 import android.icu.util.ULocale
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
 
 internal object JobDates {
@@ -25,10 +23,16 @@ internal object JobDates {
     fun format(millis: Long, jalali: Boolean) = "${date(millis, jalali)} · ${time(millis, jalali)}"
 
     fun posted(raw: String, jalali: Boolean): String {
-        val day = runCatching { LocalDate.parse(raw.take(10)) }.getOrNull() ?: return raw
-        // Some providers may already supply a Persian date. Do not reinterpret it as Gregorian.
-        if (day.year < 1800) return raw
-        return date(day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), jalali)
+        val match = Regex("^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})(?=$|[T\\s])").find(digits(raw.trim()))
+            ?: return raw
+        val year = match.groupValues[1].toInt()
+        val sourceJalali = when (year) {
+            in 1200..1600 -> true
+            in 1800..9999 -> false
+            else -> return raw
+        }
+        val value = parse(match.groupValues.drop(1).joinToString("/"), "12:00", sourceJalali) ?: return raw
+        return date(value, jalali)
     }
 
     fun daysAgo(days: Int, jalali: Boolean): Long =
