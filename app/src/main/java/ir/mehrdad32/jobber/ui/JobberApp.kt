@@ -45,6 +45,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val scan by vm.scan.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val detail by vm.detail.collectAsStateWithLifecycle()
+    val translation by vm.translation.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
@@ -87,7 +88,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             if (detailRow != null) {
                 val row = detailRow
-                DetailScreen(row, appMap[row.key], detail, config.jalali,
+                DetailScreen(row, appMap[row.key], detail, config.jalali, translation,
+                    translate = { vm.translate(row) },
+                    shareText = { text -> share(text) },
                     back = { detailKey = null }, reload = { vm.loadDetails(row) },
                     bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
                     open = { open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
@@ -185,9 +188,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 title = { JobText("وضعیت منابع") },
                 text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    JobText("جاب‌ویژن و ایران‌تلنت · اتصال مستقیم HTTPS")
+                    JobText("جاب‌ویژن، ایران‌تلنت و جابینجا · اتصال مستقیم HTTPS")
                     JobText(scan.message)
-                    JobText("جابینجا و کوئرا: هنوز پیاده‌سازی نشده‌اند.")
+                    JobText("کوئرا: هنوز پیاده‌سازی نشده است.")
                     scan.reports.forEach { r ->
                         HorizontalDivider()
                         JobText(sourceLabel(r.source) + " · " + r.keyword.ifBlank { "همه" }, fontWeight = FontWeight.Bold)
@@ -248,7 +251,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     MetaChip("${config.minimum}+ میلیون")
                     MetaChip("${config.keywords().size} عبارت")
                 }
-                JobText(listOfNotNull("جاب‌ویژن".takeIf { config.jobVisionEnabled }, "ایران‌تلنت".takeIf { config.iranTalentEnabled }).joinToString(" · ") +
+                JobText(listOfNotNull("جاب‌ویژن".takeIf { config.jobVisionEnabled }, "ایران‌تلنت".takeIf { config.iranTalentEnabled }, "جابینجا".takeIf { config.jobinjaEnabled }).joinToString(" · ") +
                     " | حقوق نامشخص محفوظ", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
         }
@@ -372,8 +375,9 @@ internal fun salaryLabel(job: JobRow): String = when {
     var jalali by remember(config) { mutableStateOf(config.jalali) }
     var jobVision by remember(config) { mutableStateOf(config.jobVisionEnabled) }
     var iranTalent by remember(config) { mutableStateOf(config.iranTalentEnabled) }
+    var jobinja by remember(config) { mutableStateOf(config.jobinjaEnabled) }
     val valid = min.asciiDigits().toLongOrNull() in 0L..10000L && pages.asciiDigits().toIntOrNull() in 1..5 &&
-        terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent)
+        terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent || jobinja)
     AlertDialog(onDismissRequest = close, title = { JobText("تنظیمات پایش") },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(terms, { terms = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
@@ -394,9 +398,10 @@ internal fun salaryLabel(job: JobRow): String = when {
             JobText("منابع جست‌وجو", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobVision, { jobVision = it }); JobText("جاب‌ویژن") }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(iranTalent, { iranTalent = it }); JobText("ایران‌تلنت (آزمایشی)") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobinja, { jobinja = it }); JobText("جابینجا (آزمایشی)") }
             TextButton(onClick = { terms = SearchConfig.DEFAULT_TERMS }) { JobText("بازنشانی عبارت‌های مدیریتی") }
         } }, confirmButton = { TextButton(enabled = valid, onClick = {
-            save(SearchConfig(terms, exclude, city, min.asciiDigits().toLong(), pages.asciiDigits().toInt(), hide, jalali, jobVision, iranTalent))
+            save(SearchConfig(terms, exclude, city, min.asciiDigits().toLong(), pages.asciiDigits().toInt(), hide, jalali, jobVision, iranTalent, jobinja))
         }) { JobText("ذخیره") } }, dismissButton = { TextButton(onClick = close) { JobText("لغو") } })
 }
 @Composable private fun ManualDialog(initialUrl: String, close: () -> Unit, save: (String, String, String) -> Unit) {

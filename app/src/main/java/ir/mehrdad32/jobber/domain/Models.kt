@@ -21,7 +21,8 @@ data class SearchConfig(
     val hideSeen: Boolean = true,
     val jalali: Boolean = true,
     val jobVisionEnabled: Boolean = true,
-    val iranTalentEnabled: Boolean = true
+    val iranTalentEnabled: Boolean = true,
+    val jobinjaEnabled: Boolean = true
 ) {
     fun keywords() = terms.lines().map(String::trim).filter(String::isNotBlank).distinct()
     companion object {
@@ -35,6 +36,7 @@ data class SearchConfig(
 data class JobPage(val jobs: List<Job>, val total: Int?)
 interface JobProvider {
     val source: String
+    val pageSize: Int get() = 30
     suspend fun search(keyword: String, city: String, page: Int, pageSize: Int): JobPage
     suspend fun details(externalId: String): JobDetails = error("جزئیات آنلاین در این منبع پشتیبانی نمی‌شود")
 }
@@ -45,6 +47,7 @@ data class JobDetails(val description: String = "", val requirements: String = "
 fun sourceLabel(source: String) = when(source) {
     "jobvision" -> "جاب‌ویژن"
     "irantalent" -> "ایران‌تلنت"
+    "jobinja" -> "جابینجا"
     else -> "دستی"
 }
 
@@ -64,7 +67,7 @@ fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Fo
 object JobFilter {
     fun matches(job: Job, config: SearchConfig): Boolean {
         if (job.expired || (job.daysLeft ?: 0) < 0) return false
-        if (job.source == "jobvision" && !config.jobVisionEnabled || job.source == "irantalent" && !config.iranTalentEnabled) return false
+        if (job.source == "jobvision" && !config.jobVisionEnabled || job.source == "irantalent" && !config.iranTalentEnabled || job.source == "jobinja" && !config.jobinjaEnabled) return false
         if (job.salaryMax != null && job.salaryMax < config.minimum) return false
         if (config.city == "tehran" && job.city.isNotBlank() &&
             normalize(job.city) !in setOf("تهران", "tehran")) return false

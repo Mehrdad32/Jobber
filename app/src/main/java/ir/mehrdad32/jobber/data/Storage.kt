@@ -76,16 +76,17 @@ class SettingsStore(private val context: Context) {
     private val jalali = booleanPreferencesKey("jalali")
     private val jobVision = booleanPreferencesKey("jobvision_enabled")
     private val iranTalent = booleanPreferencesKey("irantalent_enabled")
+    private val jobinja = booleanPreferencesKey("jobinja_enabled")
     val config = context.settingsStore.data.map { p ->
         SearchConfig(p[terms] ?: SearchConfig.DEFAULT_TERMS, p[exclude] ?: "", p[city] ?: "tehran",
             p[minimum] ?: 150, p[pages] ?: 2, p[hideSeen] ?: true, p[jalali] ?: true,
-            p[jobVision] ?: true, p[iranTalent] ?: true)
+            p[jobVision] ?: true, p[iranTalent] ?: true, p[jobinja] ?: true)
     }
     suspend fun save(c: SearchConfig) {
         context.settingsStore.edit { p ->
             p[terms] = c.terms; p[exclude] = c.exclude; p[city] = c.city
             p[minimum] = c.minimum; p[pages] = c.pages; p[hideSeen] = c.hideSeen
-            p[jalali] = c.jalali; p[jobVision] = c.jobVisionEnabled; p[iranTalent] = c.iranTalentEnabled
+            p[jalali] = c.jalali; p[jobVision] = c.jobVisionEnabled; p[iranTalent] = c.iranTalentEnabled; p[jobinja] = c.jobinjaEnabled
         }
     }
 }

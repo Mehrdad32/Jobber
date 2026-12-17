@@ -22,11 +22,11 @@ class SearchEngine(private val provider: JobProvider) {
             var completed = false
             try {
                 for (page in 1..config.pages.coerceIn(1, 5)) {
-                    val response = provider.search(term, config.city, page, 30)
+                    val response = provider.search(term, config.city, page, provider.pageSize)
                     total = response.total
                     fetched += response.jobs.size
                     response.jobs.filter { JobFilter.matches(it, config) }.forEach { results[it.key] = it }
-                    if (total?.let { fetched >= it } == true || (total == null && response.jobs.size < 30)) {
+                    if (total?.let { fetched >= it } == true || (total == null && response.jobs.size < provider.pageSize)) {
                         completed = true
                         break
                     }

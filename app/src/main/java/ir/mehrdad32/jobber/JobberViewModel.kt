@@ -19,14 +19,48 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, JobDatabase::class.java, "jobber.db").build()
     private val dao = db.dao()
     private val settings = SettingsStore(app)
-    private val providers = listOf(JobVisionProvider(), IranTalentProvider())
+    private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider())
     data class DetailState(val key: String = "", val loading: Boolean = false,
         val result: JobDetails? = null, val error: String? = null)
     private val _detail = MutableStateFlow(DetailState())
     val detail = _detail.asStateFlow()
     private var detailTask: CoroutineJob? = null
+    private val translator = JobTranslator(app)
+    private var translationTask: CoroutineJob? = null
+    data class TranslationState(val key: String = "", val loading: Boolean = false,
+        val result: TranslatedJob? = null, val error: String? = null, val show: Boolean = false)
+    private val _translation = MutableStateFlow(TranslationState())
+    val translation = _translation.asStateFlow()
+
+    fun translate(row: JobRow) {
+        val info = _detail.value.takeIf { it.key == row.key }?.result
+        val current = _translation.value
+        if (current.key == row.key && current.loading) return
+        if (current.key == row.key && current.result != null) {
+            _translation.value = current.copy(show = !current.show)
+            return
+        }
+        translationTask?.cancel()
+        _translation.value = TranslationState(row.key, loading = true)
+        translationTask = viewModelScope.launch {
+            try {
+                val result = translator.translate(row.title, info?.description.orEmpty(), info?.requirements.orEmpty())
+                _translation.value = TranslationState(row.key, result = result, show = true)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _translation.value = TranslationState(row.key, error = e.message ?: "ترجمه ناموفق بود")
+            }
+        }
+    }
+
+    override fun onCleared() {
+        translator.close()
+        super.onCleared()
+    }
     fun loadDetails(row: JobRow) {
         detailTask?.cancel()
+        translationTask?.cancel()
+        _translation.value = TranslationState(row.key)
         val provider = providers.firstOrNull { it.source == row.source }
         _detail.value = DetailState(row.key, loading = provider != null)
         if (provider == null) return
@@ -78,7 +112,8 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val enabled = providers.filter {
                     (it.source == "jobvision" && c.jobVisionEnabled) ||
-                        (it.source == "irantalent" && c.iranTalentEnabled)
+                        (it.source == "irantalent" && c.iranTalentEnabled) ||
+                        (it.source == "jobinja" && c.jobinjaEnabled)
                 }
                 require(enabled.isNotEmpty()) { "حداقل یک منبع فعال کنید" }
                 val all = mutableListOf<SearchOutcome>()

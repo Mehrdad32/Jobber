@@ -16,14 +16,21 @@ import ir.mehrdad32.jobber.JobberViewModel
 import ir.mehrdad32.jobber.data.JobRow
 import ir.mehrdad32.jobber.data.ApplicationRow
 import ir.mehrdad32.jobber.domain.sourceLabel
+import ir.mehrdad32.jobber.domain.needsEnglishTranslation
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewModel.DetailState,
-    jalali: Boolean, back: () -> Unit, reload: () -> Unit, bookmark: () -> Unit,
+    jalali: Boolean, translation: JobberViewModel.TranslationState,
+    translate: () -> Unit, shareText: (String) -> Unit,
+    back: () -> Unit, reload: () -> Unit, bookmark: () -> Unit,
     apply: () -> Unit, open: () -> Unit, share: () -> Unit) {
     val state = detail.takeIf { it.key == job.key }
     val c = MaterialTheme.colorScheme
+    val tr = translation.takeIf { it.key == job.key }
+    val translated = tr?.takeIf { it.show }?.result
+    val info = state?.result
+    val canTranslate = listOf(job.title, info?.description.orEmpty(), info?.requirements.orEmpty()).any(::needsEnglishTranslation)
     Scaffold(containerColor = c.background, topBar = {
         TopAppBar(title = { JobText("جزئیات فرصت", style = MaterialTheme.typography.titleLarge) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background),
@@ -56,7 +63,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                             JobText(sourceLabel(job.source), color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    JobText(job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    JobText(translated?.title ?: job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     JobText(listOf(job.city, job.region).filter { it.isNotBlank() }.joinToString("، ").ifBlank { "محل نامشخص" },
                         color = c.onSurfaceVariant)
                     Surface(color = c.primaryContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
@@ -70,6 +77,24 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                     if (job.remote) MetaChip("دورکاری", true)
                     if (job.expired) MetaChip("منقضی")
                     app?.let { ApplicationChip(it.stage) }
+                }
+            }
+            if (canTranslate && state?.loading == false) item {
+                DetailCard {
+                    JobText("ترجمه آگهی", style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = translate, enabled = tr?.loading != true, modifier = Modifier.fillMaxWidth()) {
+                        JobText(if (tr?.loading == true) "در حال آماده‌سازی مدل و ترجمه…" else if (tr?.show == true) "نمایش متن اصلی" else "ترجمه با Google Translate")
+                    }
+                    if (tr?.loading == true) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (tr?.result == null && tr?.loading != true) JobText("اولین استفاده ممکن است نیاز به دانلود مدل زبان داشته باشد؛ سپس ترجمه روی گوشی انجام می‌شود.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    tr?.error?.let { JobText("ترجمه ناموفق: $it", color = c.error, style = MaterialTheme.typography.bodySmall) }
+                    if (translated != null) {
+                        JobText("ترجمه ماشینی با Google Translate", style = MaterialTheme.typography.labelMedium, color = c.primary)
+                        JobText("ممکن است اصطلاحات تخصصی دقیق نباشند؛ متن اصلی ملاک است.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { shareText(listOf(job.title, info?.description.orEmpty(), info?.requirements.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")) }) {
+                        JobText("ارسال متن اصلی به مترجم یا برنامه دیگر")
+                    }
                 }
             }
             if (state == null || state.loading) item {
@@ -102,13 +127,13 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                 if (result.description.isNotBlank()) item {
                     DetailCard {
                         JobText("شرح شغل", style = MaterialTheme.typography.titleLarge)
-                        JobText(result.description, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
+                        JobText(translated?.description ?: result.description, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 if (result.requirements.isNotBlank()) item {
                     DetailCard {
                         JobText("شرایط احراز", style = MaterialTheme.typography.titleLarge)
-                        JobText(result.requirements, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
+                        JobText(translated?.requirements ?: result.requirements, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 if (result.fields.isEmpty() && result.description.isBlank() && result.requirements.isBlank()) item {
