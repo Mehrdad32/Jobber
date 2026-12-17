@@ -25,7 +25,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
     val state = detail.takeIf { it.key == job.key }
     val c = MaterialTheme.colorScheme
     Scaffold(containerColor = c.background, topBar = {
-        TopAppBar(title = { Text("جزئیات فرصت", style = MaterialTheme.typography.titleLarge) },
+        TopAppBar(title = { JobText("جزئیات فرصت", style = MaterialTheme.typography.titleLarge) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background),
             navigationIcon = { IconButton(onClick = back) { Icon(Icons.Default.KeyboardArrowRight, "بازگشت") } },
             actions = {
@@ -38,9 +38,9 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = open, enabled = job.url.isNotBlank(), modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(14.dp)) { Text("آگهی اصلی") }
+                    shape = RoundedCornerShape(14.dp)) { JobText("آگهی اصلی") }
                 Button(onClick = apply, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) {
-                    Text(if (app == null) "ثبت درخواست" else "پیگیری درخواست")
+                    JobText(if (app == null) "ثبت درخواست" else "پیگیری درخواست")
                 }
             }
         }
@@ -52,21 +52,21 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CompanyMark(job.company)
                         Column(Modifier.weight(1f)) {
-                            Text(job.company.ifBlank { "کارفرما نامشخص" }, style = MaterialTheme.typography.titleMedium)
-                            Text(sourceLabel(job.source), color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                            JobText(job.company.ifBlank { "کارفرما نامشخص" }, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
+                            JobText(sourceLabel(job.source), color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    Text(job.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(listOf(job.city, job.region).filter { it.isNotBlank() }.joinToString("، ").ifBlank { "محل نامشخص" },
+                    JobText(job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    JobText(listOf(job.city, job.region).filter { it.isNotBlank() }.joinToString("، ").ifBlank { "محل نامشخص" },
                         color = c.onSurfaceVariant)
                     Surface(color = c.primaryContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("حقوق ماهانه", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryContainer)
-                            Text(salaryLabel(job), style = MaterialTheme.typography.titleLarge, color = c.onPrimaryContainer)
+                            JobText("حقوق ماهانه", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryContainer)
+                            JobText(salaryLabel(job), style = MaterialTheme.typography.titleLarge, color = c.onPrimaryContainer)
                         }
                     }
-                    if (job.posted.isNotBlank()) Text("انتشار: ${JobDates.posted(job.posted, jalali)}", color = c.onSurfaceVariant)
-                    job.daysLeft?.let { Text("مهلت باقی‌مانده در آخرین دریافت: $it روز", style = MaterialTheme.typography.bodySmall) }
+                    if (job.posted.isNotBlank()) JobText("انتشار: ${JobDates.posted(job.posted, jalali)}", color = c.onSurfaceVariant)
+                    job.daysLeft?.let { JobText("مهلت باقی‌مانده در آخرین دریافت: $it روز", style = MaterialTheme.typography.bodySmall) }
                     if (job.remote) MetaChip("دورکاری", true)
                     if (job.expired) MetaChip("منقضی")
                     app?.let { ApplicationChip(it.stage) }
@@ -74,47 +74,48 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
             }
             if (state == null || state.loading) item {
                 DetailCard {
-                    Text("دریافت اطلاعات تکمیلی", style = MaterialTheme.typography.titleSmall)
+                    JobText("دریافت اطلاعات تکمیلی", style = MaterialTheme.typography.titleSmall)
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
             state?.error?.let { error -> item {
                 DetailCard {
-                    Text("جزئیات آنلاین دریافت نشد", style = MaterialTheme.typography.titleMedium, color = c.error)
-                    Text("اطلاعات ذخیره‌شده بالا در دسترس است.", style = MaterialTheme.typography.bodySmall)
-                    Text(error, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                    OutlinedButton(onClick = reload) { Text("تلاش مجدد") }
+                    JobText("جزئیات آنلاین دریافت نشد", style = MaterialTheme.typography.titleMedium, color = c.error)
+                    JobText("اطلاعات ذخیره‌شده بالا در دسترس است.", style = MaterialTheme.typography.bodySmall)
+                    JobText(error, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    OutlinedButton(onClick = reload) { JobText("تلاش مجدد") }
                 }
             } }
             state?.result?.let { result ->
                 if (result.fields.isNotEmpty()) item {
                     DetailCard {
-                        Text("مشخصات موقعیت", style = MaterialTheme.typography.titleLarge)
+                        JobText("مشخصات موقعیت", style = MaterialTheme.typography.titleLarge)
                         result.fields.forEachIndexed { index, (label, value) ->
                             if (index > 0) HorizontalDivider(color = c.outlineVariant)
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                            Text(if (label == "مهلت آگهی") JobDates.posted(value, jalali) else value,
-                                style = MaterialTheme.typography.bodyLarge)
+                            JobText(label, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                            JobText(if (label == "مهلت آگهی") JobDates.posted(value, jalali) else value,
+                                Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge,
+                                localizeDigits = label != "وب‌سایت شرکت")
                         }
                     }
                 }
                 if (result.description.isNotBlank()) item {
                     DetailCard {
-                        Text("شرح شغل", style = MaterialTheme.typography.titleLarge)
-                        Text(result.description, style = MaterialTheme.typography.bodyLarge)
+                        JobText("شرح شغل", style = MaterialTheme.typography.titleLarge)
+                        JobText(result.description, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 if (result.requirements.isNotBlank()) item {
                     DetailCard {
-                        Text("شرایط احراز", style = MaterialTheme.typography.titleLarge)
-                        Text(result.requirements, style = MaterialTheme.typography.bodyLarge)
+                        JobText("شرایط احراز", style = MaterialTheme.typography.titleLarge)
+                        JobText(result.requirements, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 if (result.fields.isEmpty() && result.description.isBlank() && result.requirements.isBlank()) item {
-                    Text("اطلاعات تکمیلی در پاسخ منبع موجود نبود.")
+                    JobText("اطلاعات تکمیلی در پاسخ منبع موجود نبود.")
                 }
             }
-            if (job.source == "manual") item { Text("این موقعیت به‌صورت دستی ثبت شده است.", color = c.onSurfaceVariant) }
+            if (job.source == "manual") item { JobText("این موقعیت به‌صورت دستی ثبت شده است.", color = c.onSurfaceVariant) }
         }
     }
 }

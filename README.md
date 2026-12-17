@@ -1,6 +1,6 @@
 # Jobber | جابر
 
-Android job radar and application tracker, v0.3.0. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v0.3.1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -22,3 +22,6 @@ JobVision listing was verified on the user's Android device in v0.1.0; new endpo
 
 ## v0.3.0 UI polish
 Unified full Material 3 color scheme, local Vazirmatn font (OFL), compact dashboard, clickable counters, clearer navigation and cards, dedicated detail layout, consistent status chips and timeline. No API/filter or database schema changes. Company initials are placeholders, not actual logos. Manual entry remains accessible in the top bar. No automatic CI or new dependency. Build/test on device.
+
+## v0.3.1
+Retain per-tab list scroll state when opening and closing job details. Radar summary is collapsed by default, with a persistent refresh/cancel button and status. Display Persian digits in UI and editable numeric/date fields while retaining raw data/URLs; use content-based paragraph direction in Persian and English text. No new dependency, database or API changes. CI remains manual-only. Build and verify on device.

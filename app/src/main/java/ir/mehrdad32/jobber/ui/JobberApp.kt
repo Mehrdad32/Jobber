@@ -10,6 +10,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +53,19 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
     var companyFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    var dashboardExpanded by rememberSaveable { mutableStateOf(false) }
+    // Keep these states outside the detail/list branch; each tab retains its own viewport.
+    val radarListState = rememberLazyListState()
+    val applicationsListState = rememberLazyListState()
+    val savedListState = rememberLazyListState()
+    val companiesListState = rememberLazyListState()
+    val companyJobsListState = key(companyFilter) { rememberLazyListState() }
+    val listState = when (tab) {
+        0 -> radarListState
+        1 -> applicationsListState
+        2 -> savedListState
+        else -> if (companyFilter == null) companiesListState else companyJobsListState
+    }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snack.showSnackbar(it); vm.clearMessage() } }
     LaunchedEffect(incoming) { if (incoming != null) manual = true }
@@ -66,7 +81,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
         1 -> jobs.filter { it.key in appMap }.sortedByDescending { appMap[it.key]?.updatedAt }
         2 -> stored
         else -> jobs.filter { companyFilter != null && it.company == companyFilter }
-    }.filter { query.isBlank() || normalize(it.title + " " + it.company + " " + it.region).contains(normalize(query)) }
+    }.filter { query.isBlank() || normalize((it.title + " " + it.company + " " + it.region).asciiDigits()).contains(normalize(query.asciiDigits())) }
 
     JobberTheme {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -86,8 +101,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             Icon(Icons.Default.Search, null, Modifier.padding(10.dp).size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Column {
-                            Text("جابر", style = MaterialTheme.typography.titleLarge)
-                            Text(listOf("رادار فرصت‌ها", "مسیر استخدام", "فرصت‌های ذخیره‌شده", "بانک شرکت‌ها")[tab],
+                            JobText("جابر", style = MaterialTheme.typography.titleLarge)
+                            JobText(listOf("رادار فرصت‌ها", "مسیر استخدام", "فرصت‌های ذخیره‌شده", "بانک شرکت‌ها")[tab],
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } }, actions = {
@@ -107,35 +122,37 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            icon = { Icon(icons[index], null) }, label = { Text(label) })
+                            icon = { Icon(icons[index], null) }, label = { JobText(label) })
                     }
                 } }
             ) { inset ->
-                LazyColumn(Modifier.fillMaxSize().padding(inset), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
+                LazyColumn(Modifier.fillMaxSize().padding(inset), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (tab == 0) item {
+                    if (tab == 0) item(key = "header:radar") {
                         RadarPanel(radar.size, applications.size, stored.size, scan, config, jobs.isNotEmpty(),
+                            expanded = dashboardExpanded, onToggle = { dashboardExpanded = !dashboardExpanded },
                             onScan = { if (scan.busy) vm.cancel() else vm.start() }, onSettings = { settings = true },
                             onTab = { tab = it; query = ""; companyFilter = null })
                     }
-                    item {
+                    item(key = "header:section") {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                            Text(when (tab) { 0 -> "فرصت‌های شغلی"; 1 -> "درخواست‌های من"; 2 -> "ذخیره‌شده‌ها"; else -> companyFilter ?: "شرکت‌ها" },
+                            JobText(when (tab) { 0 -> "فرصت‌های شغلی"; 1 -> "درخواست‌های من"; 2 -> "ذخیره‌شده‌ها"; else -> companyFilter ?: "شرکت‌ها" },
                                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            if (tab != 3 || companyFilter != null) Text("${displayed.size} مورد", style = MaterialTheme.typography.labelMedium,
+                            if (tab != 3 || companyFilter != null) JobText("${displayed.size} مورد", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    item {
+                    item(key = "header:search") {
                         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
-                            singleLine = true, placeholder = { Text("جست‌وجو در نتایج") },
+                            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                            visualTransformation = PersianDigitTransformation, singleLine = true, placeholder = { JobText("جست‌وجو در نتایج") },
                             shape = RoundedCornerShape(16.dp), leadingIcon = { Icon(Icons.Default.Search, null) },
                             trailingIcon = if (query.isNotBlank()) { { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") } } } else null)
                     }
                     if (tab == 3 && companyFilter == null) {
                         val companies = jobs.filter { it.company.isNotBlank() }.groupBy { it.company }.toSortedMap()
-                        items(companies.entries.filter { normalize(it.key).contains(normalize(query)) }.toList(), key = { it.key }) { (name, rows) ->
+                        items(companies.entries.filter { normalize(it.key.asciiDigits()).contains(normalize(query.asciiDigits())) }.toList(), key = { it.key }) { (name, rows) ->
                             Card(onClick = { companyFilter = name; query = "" }, modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -143,8 +160,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     CompanyMark(name)
                                     Column(Modifier.weight(1f)) {
-                                        Text(name, style = MaterialTheme.typography.titleMedium)
-                                        Text("${rows.size} فرصت · ${rows.count { it.key in appMap }} درخواست",
+                                        JobText(name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
+                                        JobText("${rows.size} فرصت · ${rows.count { it.key in appMap }} درخواست",
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,7 +170,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         }
                         if (companies.isEmpty()) item { Empty("هنوز شرکتی ثبت نشده است.") }
                     } else {
-                        if (tab == 3) item { TextButton(onClick = { companyFilter = null }) { Text("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
+                        if (tab == 3) item(key = "header:company") { TextButton(onClick = { companyFilter = null }) { JobText("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
                         items(displayed, key = { it.key }) { job ->
                             JobCard(job, appMap[job.key], config.jalali, { detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
                                 { selected = job.key }, { open(job.url) },
@@ -165,19 +182,19 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
             }
             if (settings) SettingsDialog(config, { settings = false }, { vm.save(it); settings = false })
             if (diagnostics) AlertDialog(onDismissRequest = { diagnostics = false },
-                title = { Text("وضعیت منابع") },
+                title = { JobText("وضعیت منابع") },
                 text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("جاب‌ویژن و ایران‌تلنت · اتصال مستقیم HTTPS")
-                    Text(scan.message)
-                    Text("جابینجا و کوئرا: هنوز پیاده‌سازی نشده‌اند.")
+                    JobText("جاب‌ویژن و ایران‌تلنت · اتصال مستقیم HTTPS")
+                    JobText(scan.message)
+                    JobText("جابینجا و کوئرا: هنوز پیاده‌سازی نشده‌اند.")
                     scan.reports.forEach { r ->
                         HorizontalDivider()
-                        Text(sourceLabel(r.source) + " · " + r.keyword.ifBlank { "همه" }, fontWeight = FontWeight.Bold)
-                        Text("دریافت: ${r.fetched} / ${r.total ?: "?"} · ${if (r.partial) "ناقص" else "کامل"}")
-                        r.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        JobText(sourceLabel(r.source) + " · " + r.keyword.ifBlank { "همه" }, fontWeight = FontWeight.Bold)
+                        JobText("دریافت: ${r.fetched} / ${r.total ?: "?"} · ${if (r.partial) "ناقص" else "کامل"}")
+                        r.error?.let { JobText(it, color = MaterialTheme.colorScheme.error) }
                     }
-                } }, confirmButton = { TextButton(onClick = { diagnostics = false }) { Text("بستن") } })
+                } }, confirmButton = { TextButton(onClick = { diagnostics = false }) { JobText("بستن") } })
             if (manual) ManualDialog(incoming.orEmpty(), { manual = false; consumeIncoming() }) { title, company, url ->
                 vm.manual(title, company, url); manual = false; consumeIncoming(); tab = 2; query = ""
             }
@@ -191,41 +208,49 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
 }
 @Composable private fun RadarPanel(opportunities: Int, applications: Int, saved: Int,
     scan: ir.mehrdad32.jobber.ScanState, config: SearchConfig, hasCache: Boolean,
+    expanded: Boolean, onToggle: () -> Unit,
     onScan: () -> Unit, onSettings: () -> Unit, onTab: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = BorderStroke(1.dp, c.outlineVariant)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("فرصت بعدی شما", style = MaterialTheme.typography.titleLarge)
-                    Text("همه فرصت‌ها، یک رادار", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onScan, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(12.dp)) {
+                    Icon(if (scan.busy) Icons.Default.Close else Icons.Default.Refresh, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    JobText(if (scan.busy) "لغو پایش" else "به‌روزرسانی فرصت‌ها", fontWeight = FontWeight.Bold)
                 }
-                FilledTonalIconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "فیلترهای پایش") }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Metric("فرصت", opportunities, Modifier.weight(1f), { onTab(0) })
-                Metric("درخواست", applications, Modifier.weight(1f), { onTab(1) })
-                Metric("ذخیره", saved, Modifier.weight(1f), { onTab(2) })
-            }
-            Button(onClick = onScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) {
-                Icon(if (scan.busy) Icons.Default.Close else Icons.Default.Refresh, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (scan.busy) "لغو پایش" else "جست‌وجوی فرصت‌های جدید", fontWeight = FontWeight.Bold)
+                FilledTonalIconButton(onClick = onToggle) {
+                    Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        if (expanded) "جمع کردن داشبورد" else "باز کردن داشبورد")
+                }
             }
             if (scan.busy) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)))
-            Text(scan.message, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            if (scan.keys == null && hasCache) Text("نتایج ذخیره‌شده · فعال بودن فعلی تأیید نشده.",
+            JobText(scan.message, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            if (scan.keys == null && hasCache) JobText("نتایج ذخیره‌شده · فعال بودن فعلی تأیید نشده.",
                 style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            HorizontalDivider(color = c.outlineVariant)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MetaChip(if (config.city == "tehran") "تهران" else "همه شهرها")
-                MetaChip("${config.minimum}+ میلیون")
-                MetaChip("${config.keywords().size} عبارت")
+            if (expanded) {
+                HorizontalDivider(color = c.outlineVariant)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    JobText("خلاصه رادار", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onSettings) { JobText("فیلترها") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Metric("فرصت", opportunities, Modifier.weight(1f), { onTab(0) })
+                    Metric("درخواست", applications, Modifier.weight(1f), { onTab(1) })
+                    Metric("ذخیره", saved, Modifier.weight(1f), { onTab(2) })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MetaChip(if (config.city == "tehran") "تهران" else "همه شهرها")
+                    MetaChip("${config.minimum}+ میلیون")
+                    MetaChip("${config.keywords().size} عبارت")
+                }
+                JobText(listOfNotNull("جاب‌ویژن".takeIf { config.jobVisionEnabled }, "ایران‌تلنت".takeIf { config.iranTalentEnabled }).joinToString(" · ") +
+                    " | حقوق نامشخص محفوظ", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
-            Text(listOfNotNull("جاب‌ویژن".takeIf { config.jobVisionEnabled }, "ایران‌تلنت".takeIf { config.iranTalentEnabled }).joinToString(" · ") +
-                " | حقوق نامشخص محفوظ", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
         }
     }
 }
@@ -233,9 +258,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(count.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+            JobText(count.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            JobText(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -243,7 +268,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.size(48.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            Text(name.trim().firstOrNull()?.uppercase() ?: "؟", color = MaterialTheme.colorScheme.onPrimaryContainer,
+            JobText(name.trim().firstOrNull()?.uppercase() ?: "؟", color = MaterialTheme.colorScheme.onPrimaryContainer,
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
     }
@@ -251,7 +276,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
 @Composable internal fun MetaChip(text: String, accent: Boolean = false) {
     Surface(shape = RoundedCornerShape(8.dp),
         color = if (accent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        JobText(text, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall,
             color = if (accent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -262,7 +287,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val muted = value in setOf("ARCHIVED", "NO_RESPONSE")
     Surface(shape = RoundedCornerShape(8.dp),
         color = if (negative) c.errorContainer else if (muted) c.surfaceContainerHigh else c.primaryContainer) {
-        Text(stage(value), Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+        JobText(stage(value), Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             style = MaterialTheme.typography.labelMedium, color = if (negative) c.onErrorContainer
                 else if (muted) c.onSurfaceVariant else c.onPrimaryContainer)
     }
@@ -273,8 +298,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
         Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(24.dp)) {
             Icon(Icons.Default.Search, null, Modifier.padding(18.dp).size(32.dp), tint = MaterialTheme.colorScheme.primary)
         }
-        Text("موردی برای نمایش نیست", style = MaterialTheme.typography.titleMedium)
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        JobText("موردی برای نمایش نیست", style = MaterialTheme.typography.titleMedium)
+        JobText(text, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -294,9 +319,9 @@ internal fun salaryLabel(job: JobRow): String = when {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CompanyMark(job.company)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(job.company.ifBlank { "کارفرما نامشخص" }, style = MaterialTheme.typography.titleSmall,
+                    JobText(job.company.ifBlank { "کارفرما نامشخص" }, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(sourceLabel(job.source), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    JobText(sourceLabel(job.source), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 }
                 IconButton(onClick = bookmark) {
                     Icon(if (job.bookmarked) Icons.Default.Star else Icons.Default.FavoriteBorder,
@@ -304,11 +329,11 @@ internal fun salaryLabel(job: JobRow): String = when {
                         tint = if (job.bookmarked) c.primary else c.onSurfaceVariant)
                 }
             }
-            Text(job.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(listOf(job.city, job.region).filter(String::isNotBlank).joinToString("، ").ifBlank { "محل نامشخص" },
+            JobText(job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            JobText(listOf(job.city, job.region).filter(String::isNotBlank).joinToString("، ").ifBlank { "محل نامشخص" },
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(salaryLabel(job), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
+                JobText(salaryLabel(job), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
                     color = if (job.salaryMin != null || job.salaryMax != null) c.primary else c.onSurfaceVariant)
                 if (job.remote) MetaChip("دورکاری", true)
             }
@@ -321,10 +346,10 @@ internal fun salaryLabel(job: JobRow): String = when {
             HorizontalDivider(color = c.outlineVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                TextButton(onClick = details, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("جزئیات") }
-                TextButton(onClick = open, enabled = job.url.isNotBlank(), contentPadding = PaddingValues(horizontal = 6.dp)) { Text("آگهی") }
+                TextButton(onClick = details, contentPadding = PaddingValues(horizontal = 6.dp)) { JobText("جزئیات") }
+                TextButton(onClick = open, enabled = job.url.isNotBlank(), contentPadding = PaddingValues(horizontal = 6.dp)) { JobText("آگهی") }
                 FilledTonalButton(onClick = select, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    Text(if (application == null) "ثبت درخواست" else "پیگیری", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    JobText(if (application == null) "ثبت درخواست" else "پیگیری", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = review, modifier = Modifier.size(44.dp)) {
                     Icon(if (job.reviewed) Icons.Default.CheckCircle else Icons.Default.Check, "تغییر وضعیت دیده‌شده",
@@ -347,42 +372,48 @@ internal fun salaryLabel(job: JobRow): String = when {
     var jalali by remember(config) { mutableStateOf(config.jalali) }
     var jobVision by remember(config) { mutableStateOf(config.jobVisionEnabled) }
     var iranTalent by remember(config) { mutableStateOf(config.iranTalentEnabled) }
-    val valid = min.toLongOrNull() in 0L..10000L && pages.toIntOrNull() in 1..5 &&
+    val valid = min.asciiDigits().toLongOrNull() in 0L..10000L && pages.asciiDigits().toIntOrNull() in 1..5 &&
         terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent)
-    AlertDialog(onDismissRequest = close, title = { Text("تنظیمات پایش") },
+    AlertDialog(onDismissRequest = close, title = { JobText("تنظیمات پایش") },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(terms, { terms = it }, label = { Text("عبارت‌ها، هر خط یکی (حداکثر ۴۰)") }, minLines = 4, maxLines = 6)
-            OutlinedTextField(exclude, { exclude = it }, label = { Text("عبارت‌های ممنوع، هر خط یکی") }, minLines = 2)
-            OutlinedTextField(min, { min = it }, label = { Text("حداقل سقف حقوق، میلیون تومان") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            OutlinedTextField(pages, { pages = it }, label = { Text("صفحه برای هر عبارت (۱–۵)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(city == "tehran", { city = if (it) "tehran" else "" }); Text("فقط تهران") }
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(hide, { hide = it }); Text("مخفی کردن دیده‌شده‌ها") }
+            OutlinedTextField(terms, { terms = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                visualTransformation = PersianDigitTransformation, label = { JobText("عبارت‌ها، هر خط یکی (حداکثر ۴۰)") }, minLines = 4, maxLines = 6)
+            OutlinedTextField(exclude, { exclude = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                visualTransformation = PersianDigitTransformation, label = { JobText("عبارت‌های ممنوع، هر خط یکی") }, minLines = 2)
+            OutlinedTextField(min, { min = it.asciiDigits() }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                visualTransformation = PersianDigitTransformation, label = { JobText("حداقل سقف حقوق، میلیون تومان") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            OutlinedTextField(pages, { pages = it.asciiDigits() }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                visualTransformation = PersianDigitTransformation, label = { JobText("صفحه برای هر عبارت (۱–۵)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(city == "tehran", { city = if (it) "tehran" else "" }); JobText("فقط تهران") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(hide, { hide = it }); JobText("مخفی کردن دیده‌شده‌ها") }
             HorizontalDivider()
-            Text("تقویم", style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(jalali, { jalali = true }); Text("شمسی")
-                RadioButton(!jalali, { jalali = false }); Text("میلادی") }
+            JobText("تقویم", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(jalali, { jalali = true }); JobText("شمسی")
+                RadioButton(!jalali, { jalali = false }); JobText("میلادی") }
             HorizontalDivider()
-            Text("منابع جست‌وجو", style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobVision, { jobVision = it }); Text("جاب‌ویژن") }
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(iranTalent, { iranTalent = it }); Text("ایران‌تلنت (آزمایشی)") }
-            TextButton(onClick = { terms = SearchConfig.DEFAULT_TERMS }) { Text("بازنشانی عبارت‌های مدیریتی") }
+            JobText("منابع جست‌وجو", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobVision, { jobVision = it }); JobText("جاب‌ویژن") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(iranTalent, { iranTalent = it }); JobText("ایران‌تلنت (آزمایشی)") }
+            TextButton(onClick = { terms = SearchConfig.DEFAULT_TERMS }) { JobText("بازنشانی عبارت‌های مدیریتی") }
         } }, confirmButton = { TextButton(enabled = valid, onClick = {
-            save(SearchConfig(terms, exclude, city, min.toLong(), pages.toInt(), hide, jalali, jobVision, iranTalent))
-        }) { Text("ذخیره") } }, dismissButton = { TextButton(onClick = close) { Text("لغو") } })
+            save(SearchConfig(terms, exclude, city, min.asciiDigits().toLong(), pages.asciiDigits().toInt(), hide, jalali, jobVision, iranTalent))
+        }) { JobText("ذخیره") } }, dismissButton = { TextButton(onClick = close) { JobText("لغو") } })
 }
 @Composable private fun ManualDialog(initialUrl: String, close: () -> Unit, save: (String, String, String) -> Unit) {
     var title by remember(initialUrl) { mutableStateOf("") }
     var company by remember(initialUrl) { mutableStateOf("") }
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
-    AlertDialog(onDismissRequest = close, title = { Text("افزودن فرصت") },
+    AlertDialog(onDismissRequest = close, title = { JobText("افزودن فرصت") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(title, { title = it }, label = { Text("عنوان شغلی") })
-            OutlinedTextField(company, { company = it }, label = { Text("شرکت") })
-            OutlinedTextField(url, { url = it }, label = { Text("لینک (اختیاری)") })
+            OutlinedTextField(title, { title = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                visualTransformation = PersianDigitTransformation, label = { JobText("عنوان شغلی") })
+            OutlinedTextField(company, { company = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                visualTransformation = PersianDigitTransformation, label = { JobText("شرکت") })
+            OutlinedTextField(url, { url = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr), label = { JobText("لینک (اختیاری)") })
         } }, confirmButton = { TextButton(enabled = title.isNotBlank() && company.isNotBlank() &&
             (url.isBlank() || url.startsWith("https://") || url.startsWith("http://")),
-            onClick = { save(title, company, url.trim()) }) { Text("ذخیره") } },
-        dismissButton = { TextButton(onClick = close) { Text("لغو") } })
+            onClick = { save(title, company, url.trim()) }) { JobText("ذخیره") } },
+        dismissButton = { TextButton(onClick = close) { JobText("لغو") } })
 }
 @Composable private fun ApplicationDialog(job: JobRow, app: ApplicationRow?, events: List<EventRow>,
     jalali: Boolean, close: () -> Unit, save: (ApplicationStage, String, Long) -> Unit) {
@@ -393,39 +424,44 @@ internal fun salaryLabel(job: JobRow): String = when {
     var chosenTime by remember(job.key, jalali) { mutableStateOf(JobDates.time(System.currentTimeMillis(), jalali)) }
     val chosen = JobDates.parse(chosenDate, chosenTime, jalali)
     val valid = chosen != null && chosen <= System.currentTimeMillis()
-    AlertDialog(onDismissRequest = close, title = { Text(job.company.ifBlank { job.title }) },
+    AlertDialog(onDismissRequest = close, title = { JobText(job.company.ifBlank { job.title }) },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(job.title)
-            app?.let { Text("ثبت اولیه: ${JobDates.format(it.appliedAt, jalali)}", style = MaterialTheme.typography.bodySmall) }
+            JobText(job.title, Modifier.fillMaxWidth())
+            app?.let { JobText("ثبت اولیه: ${JobDates.format(it.appliedAt, jalali)}", style = MaterialTheme.typography.bodySmall) }
             Box {
-                OutlinedButton(onClick = { expanded = true }) { Text(status.fa) }
+                OutlinedButton(onClick = { expanded = true }) { JobText(status.fa) }
                 DropdownMenu(expanded, { expanded = false }) {
-                    ApplicationStage.entries.forEach { s -> DropdownMenuItem(text = { Text(s.fa) }, onClick = { status = s; expanded = false }) }
+                    ApplicationStage.entries.forEach { s -> DropdownMenuItem(text = { JobText(s.fa) }, onClick = { status = s; expanded = false }) }
                 }
             }
             if (app == null) {
-                Text("تاریخ و ساعت ارسال رزومه", fontWeight = FontWeight.Bold)
+                JobText("تاریخ و ساعت ارسال رزومه", fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(0 to "امروز", 1 to "دیروز", 3 to "۳ روز پیش").forEach { (days, name) ->
                         TextButton(onClick = {
                             val value = JobDates.daysAgo(days, jalali)
                             chosenDate = JobDates.date(value, jalali)
                             chosenTime = JobDates.time(value, jalali)
-                        }) { Text(name) }
+                        }) { JobText(name) }
                     }
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(chosenDate, { chosenDate = it }, Modifier.weight(1.4f), singleLine = true,
-                            label = { Text(if (jalali) "شمسی" else "میلادی") }, isError = !valid)
-                        OutlinedTextField(chosenTime, { chosenTime = it }, Modifier.weight(1f), singleLine = true,
-                            label = { Text("HH:mm") }, isError = !valid)
+                        OutlinedTextField(chosenDate, { chosenDate = it.asciiDigits() }, Modifier.weight(1.4f), singleLine = true,
+                            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                            visualTransformation = PersianDigitTransformation,
+                            label = { JobText(if (jalali) "شمسی" else "میلادی") }, isError = !valid)
+                        OutlinedTextField(chosenTime, { chosenTime = it.asciiDigits() }, Modifier.weight(1f), singleLine = true,
+                            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                            visualTransformation = PersianDigitTransformation,
+                            label = { JobText("HH:mm") }, isError = !valid)
                     }
                 }
-                if (!valid) Text("تاریخ یا ساعت نامعتبر یا در آینده است.", color = MaterialTheme.colorScheme.error)
+                if (!valid) JobText("تاریخ یا ساعت نامعتبر یا در آینده است.", color = MaterialTheme.colorScheme.error)
             }
-            OutlinedTextField(note, { note = it }, label = { Text("یادداشت این مرحله") }, minLines = 2)
-            if (events.isNotEmpty()) Text("تاریخچه درخواست", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(note, { note = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                visualTransformation = PersianDigitTransformation, label = { JobText("یادداشت این مرحله") }, minLines = 2)
+            if (events.isNotEmpty()) JobText("تاریخچه درخواست", style = MaterialTheme.typography.titleMedium)
             events.forEach { event ->
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()) {
@@ -433,14 +469,14 @@ internal fun salaryLabel(job: JobRow): String = when {
                         Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ApplicationChip(event.stage)
-                            Text(JobDates.format(event.at, jalali), style = MaterialTheme.typography.labelSmall,
+                            JobText(JobDates.format(event.at, jalali), style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (event.note.isNotBlank()) Text(event.note)
+                            if (event.note.isNotBlank()) JobText(event.note, Modifier.fillMaxWidth())
                         }
                     }
                 }
             }
-            if (app == null) Text("ثبت محلی است؛ رزومه از این برنامه ارسال نمی‌شود.", style = MaterialTheme.typography.bodySmall)
-        } }, confirmButton = { TextButton(enabled = app != null || valid, onClick = { save(status, note, if (app == null) chosen ?: return@TextButton else System.currentTimeMillis()) }) { Text("ثبت وضعیت") } },
-        dismissButton = { TextButton(onClick = close) { Text("بستن") } })
+            if (app == null) JobText("ثبت محلی است؛ رزومه از این برنامه ارسال نمی‌شود.", style = MaterialTheme.typography.bodySmall)
+        } }, confirmButton = { TextButton(enabled = app != null || valid, onClick = { save(status, note, if (app == null) chosen ?: return@TextButton else System.currentTimeMillis()) }) { JobText("ثبت وضعیت") } },
+        dismissButton = { TextButton(onClick = close) { JobText("بستن") } })
 }
