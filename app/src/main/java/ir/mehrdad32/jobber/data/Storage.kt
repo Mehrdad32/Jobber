@@ -1,0 +1,84 @@
+package ir.mehrdad32.jobber.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.*
+import ir.mehrdad32.jobber.domain.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+@Entity(tableName = "jobs")
+data class JobRow(
+    @PrimaryKey val key: String, val source: String, val externalId: String,
+    val title: String, val company: String, val city: String, val region: String,
+    val salaryMin: Long?, val salaryMax: Long?, val posted: String, val daysLeft: Int?,
+    val expired: Boolean, val url: String, val remote: Boolean, val lastSeen: Long,
+    val bookmarked: Boolean = false, val reviewed: Boolean = false
+) {
+    fun job() = Job(source, externalId, title, company, city, region, salaryMin, salaryMax, posted, daysLeft, expired, url, remote)
+    companion object {
+        fun from(job: Job, now: Long) = JobRow(job.key, job.source, job.externalId, job.title,
+            job.company, job.city, job.region, job.salaryMin, job.salaryMax, job.posted,
+            job.daysLeft, job.expired, job.url, job.remote, now)
+    }
+}
+
+@Entity(tableName = "applications")
+data class ApplicationRow(@PrimaryKey val jobKey: String, val stage: String, val appliedAt: Long,
+    val updatedAt: Long, val note: String = "")
+
+@Entity(tableName = "events", indices = [Index("jobKey")])
+data class EventRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val jobKey: String,
+    val stage: String, val at: Long, val note: String = "")
+
+@Dao
+abstract class JobDao {
+    @Query("SELECT * FROM jobs ORDER BY posted DESC, lastSeen DESC") abstract fun jobs(): Flow<List<JobRow>>
+    @Query("SELECT * FROM applications ORDER BY updatedAt DESC") abstract fun applications(): Flow<List<ApplicationRow>>
+    @Query("SELECT * FROM events ORDER BY at DESC, id DESC") abstract fun events(): Flow<List<EventRow>>
+    @Query("SELECT * FROM jobs WHERE `key` = :key") abstract suspend fun find(key: String): JobRow?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun put(row: JobRow)
+    @Query("UPDATE jobs SET bookmarked = :value WHERE `key` = :key") abstract suspend fun bookmark(key: String, value: Boolean)
+    @Query("UPDATE jobs SET reviewed = :value WHERE `key` = :key") abstract suspend fun review(key: String, value: Boolean)
+    @Query("SELECT * FROM applications WHERE jobKey = :key") abstract suspend fun application(key: String): ApplicationRow?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putApplication(row: ApplicationRow)
+    @Insert abstract suspend fun putEvent(event: EventRow)
+    @Transaction open suspend fun cache(rows: List<JobRow>) {
+        rows.forEach { row ->
+            val old = find(row.key)
+            put(row.copy(bookmarked = old?.bookmarked ?: false, reviewed = old?.reviewed ?: false))
+        }
+    }
+    @Transaction open suspend fun record(key: String, stage: String, at: Long, note: String) {
+        require(find(key) != null)
+        val old = application(key)
+        if (old?.stage == stage && note.isBlank()) return
+        putApplication(ApplicationRow(key, stage, old?.appliedAt ?: at, at,
+            if (note.isBlank()) old?.note.orEmpty() else note))
+        putEvent(EventRow(jobKey = key, stage = stage, at = at, note = note))
+    }
+}
+@Database(entities = [JobRow::class, ApplicationRow::class, EventRow::class], version = 1, exportSchema = true)
+abstract class JobDatabase : RoomDatabase() {
+    abstract fun dao(): JobDao
+}
+private val Context.settingsStore by preferencesDataStore(name = "jobber_settings")
+class SettingsStore(private val context: Context) {
+    private val terms = stringPreferencesKey("terms")
+    private val exclude = stringPreferencesKey("exclude")
+    private val city = stringPreferencesKey("city")
+    private val minimum = longPreferencesKey("minimum")
+    private val pages = intPreferencesKey("pages")
+    private val hideSeen = booleanPreferencesKey("hide_seen")
+    val config = context.settingsStore.data.map { p ->
+        SearchConfig(p[terms] ?: SearchConfig.DEFAULT_TERMS, p[exclude] ?: "", p[city] ?: "tehran",
+            p[minimum] ?: 150, p[pages] ?: 2, p[hideSeen] ?: true)
+    }
+    suspend fun save(c: SearchConfig) {
+        context.settingsStore.edit { p ->
+            p[terms] = c.terms; p[exclude] = c.exclude; p[city] = c.city
+            p[minimum] = c.minimum; p[pages] = c.pages; p[hideSeen] = c.hideSeen
+        }
+    }
+}

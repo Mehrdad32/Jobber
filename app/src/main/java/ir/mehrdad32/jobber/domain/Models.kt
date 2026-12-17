@@ -1,0 +1,70 @@
+package ir.mehrdad32.jobber.domain
+
+import java.text.Normalizer
+import java.util.Locale
+
+data class Job(
+    val source: String, val externalId: String, val title: String, val company: String,
+    val city: String = "", val region: String = "", val salaryMin: Long? = null,
+    val salaryMax: Long? = null, val posted: String = "", val daysLeft: Int? = null,
+    val expired: Boolean = false, val url: String, val remote: Boolean = false
+) {
+    val key: String get() = "$source:$externalId"
+}
+
+data class SearchConfig(
+    val terms: String = DEFAULT_TERMS,
+    val exclude: String = "",
+    val city: String = "tehran",
+    val minimum: Long = 150,
+    val pages: Int = 2,
+    val hideSeen: Boolean = true
+) {
+    fun keywords() = terms.lines().map(String::trim).filter(String::isNotBlank).distinct()
+    companion object {
+        val DEFAULT_TERMS = listOf("CTO", "CTPO", "Engineering Manager", "Head of Engineering",
+            "Head of Technology", "Head of Development", "Director of Engineering", "VP Engineering",
+            "Software Development Manager", "مدیر توسعه نرم افزار", "مدیر فنی", "مدیر فناوری",
+            "مدیر مهندسی", "معاون فناوری", "Technical Lead", "Tech Lead").joinToString("\n")
+    }
+}
+
+data class JobPage(val jobs: List<Job>, val total: Int?)
+interface JobProvider {
+    val source: String
+    suspend fun search(keyword: String, city: String, page: Int, pageSize: Int): JobPage
+}
+
+enum class ApplicationStage(val fa: String) {
+    APPLIED("رزومه ارسال شد"), SCREENING("ارزیابی اولیه"), INVITED("دعوت به مصاحبه"),
+    HR_INTERVIEW("مصاحبه منابع انسانی"), TECH_INTERVIEW("مصاحبه فنی"),
+    MANAGEMENT_INTERVIEW("مصاحبه مدیریتی"), NEGOTIATION("مذاکره حقوق"),
+    OFFER("دریافت پیشنهاد"), ACCEPTED("پذیرش نهایی"), REJECTED("رد شده"),
+    WITHDRAWN("انصراف"), NO_RESPONSE("بدون پاسخ"), ARCHIVED("بایگانی")
+}
+
+fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)
+    .replace('ي', 'ی').replace('ى', 'ی').replace('ك', 'ک')
+    .replace(Regex("[\\u200c\\u200d\\u200e\\u200f]"), " ")
+    .replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT)
+
+object JobFilter {
+    fun matches(job: Job, config: SearchConfig): Boolean {
+        if (job.expired || (job.daysLeft ?: 0) < 0) return false
+        if (job.salaryMax != null && job.salaryMax < config.minimum) return false
+        if (config.city == "tehran" && job.city.isNotBlank() &&
+            normalize(job.city) !in setOf("تهران", "tehran")) return false
+        val title = normalize(job.title)
+        val includes = config.keywords().map(::normalize)
+        if (includes.isNotEmpty() && includes.none { term -> titleContains(title, term) }) return false
+        return config.exclude.lines().map(::normalize).filter(String::isNotBlank)
+            .none { titleContains(title, it) }
+    }
+    private fun titleContains(title: String, term: String): Boolean {
+        if (term.isBlank()) return false
+        if (term.all { it in 'a'..'z' || it.isDigit() } && term.length <= 4) {
+            return Regex("(?<![a-z0-9])" + Regex.escape(term) + "(?![a-z0-9])").containsMatchIn(title)
+        }
+        return title.contains(term)
+    }
+}

@@ -1,0 +1,49 @@
+package ir.mehrdad32.jobber.domain
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
+data class SearchReport(val keyword: String, val fetched: Int, val total: Int?, val error: String?, val partial: Boolean)
+data class SearchOutcome(val jobs: List<Job>, val reports: List<SearchReport>) {
+    val partial get() = reports.any { it.partial || it.error != null }
+    val failed get() = reports.isNotEmpty() && reports.all { it.error != null && it.fetched == 0 }
+}
+
+class SearchEngine(private val provider: JobProvider) {
+    suspend fun scan(config: SearchConfig, progress: (Int, Int, String) -> Unit): SearchOutcome {
+        val terms = config.keywords().ifEmpty { listOf("") }
+        val results = linkedMapOf<String, Job>()
+        val reports = mutableListOf<SearchReport>()
+        for ((i, term) in terms.withIndex()) {
+            progress(i + 1, terms.size, term)
+            var fetched = 0
+            var total: Int? = null
+            var error: String? = null
+            var completed = false
+            try {
+                for (page in 1..config.pages.coerceIn(1, 5)) {
+                    val response = provider.search(term, config.city, page, 30)
+                    total = response.total
+                    fetched += response.jobs.size
+                    response.jobs.filter { JobFilter.matches(it, config) }.forEach { results[it.key] = it }
+                    if (total?.let { fetched >= it } == true || (total == null && response.jobs.size < 30)) {
+                        completed = true
+                        break
+                    }
+                    if (response.jobs.isEmpty()) break
+                    delay(200)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                error = (e.message ?: e.javaClass.simpleName).take(200)
+            }
+            reports += SearchReport(term, fetched, total, error, !completed || error != null)
+            if (error?.contains("HTTP 429") == true || error?.contains("HTTP 403") == true) {
+                terms.drop(i + 1).forEach { reports += SearchReport(it, 0, null, "Skipped after upstream block", true) }
+                break
+            }
+            delay(180)
+        }
+        return SearchOutcome(results.values.toList(), reports)
+    }
+}

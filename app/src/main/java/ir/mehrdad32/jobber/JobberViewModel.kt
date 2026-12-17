@@ -1,0 +1,81 @@
+package ir.mehrdad32.jobber
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import ir.mehrdad32.jobber.data.*
+import ir.mehrdad32.jobber.domain.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job as CoroutineJob
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+data class ScanState(val busy: Boolean = false, val message: String = "هنوز پایش انجام نشده",
+    val reports: List<SearchReport> = emptyList(), val keys: Set<String>? = null)
+
+class JobberViewModel(app: Application) : AndroidViewModel(app) {
+    private val db = Room.databaseBuilder(app, JobDatabase::class.java, "jobber.db").build()
+    private val dao = db.dao()
+    private val settings = SettingsStore(app)
+    private val engine = SearchEngine(JobVisionProvider())
+    val jobs = dao.jobs().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val applications = dao.applications().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val events = dao.events().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val config = settings.config.stateIn(viewModelScope, SharingStarted.Eagerly, SearchConfig())
+    private val _scan = MutableStateFlow(ScanState())
+    val scan = _scan.asStateFlow()
+    private val _message = MutableStateFlow<String?>(null)
+    val message = _message.asStateFlow()
+    private var running: CoroutineJob? = null
+
+    fun clearMessage() { _message.value = null }
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try { block() } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _message.value = e.message ?: "خطای ذخیره اطلاعات" }
+        }
+    }
+    fun save(c: SearchConfig) = write { settings.save(c) }
+    fun bookmark(row: JobRow) = write { dao.bookmark(row.key, !row.bookmarked) }
+    fun review(row: JobRow) = write { dao.review(row.key, !row.reviewed) }
+    fun record(key: String, stage: ApplicationStage, note: String) = write {
+        dao.record(key, stage.name, System.currentTimeMillis(), note.trim())
+    }
+    fun manual(title: String, company: String, url: String) = write {
+        val id = Regex("^https://(?:www\\.)?jobvision\\.ir/jobs/(\\d+)(?:[/?#].*)?$").matchEntire(url)?.groupValues?.get(1)
+        val job = ir.mehrdad32.jobber.domain.Job(if (id == null) "manual" else "jobvision",
+            id ?: UUID.randomUUID().toString(), title.trim(), company.trim(), url = url)
+        val existing = dao.find(job.key)
+        if (existing == null) dao.put(JobRow.from(job, System.currentTimeMillis()).copy(bookmarked = true))
+        else dao.bookmark(job.key, true)
+    }
+    fun cancel() { running?.cancel() }
+    fun start() {
+        if (running?.isActive == true) return
+        val c = config.value
+        running = viewModelScope.launch {
+            _scan.value = _scan.value.copy(busy = true, message = "در حال اتصال به جاب‌ویژن", reports = emptyList())
+            try {
+                val outcome = engine.scan(c) { index, count, term ->
+                    _scan.value = _scan.value.copy(message = "$index از $count · $term")
+                }
+                val now = System.currentTimeMillis()
+                dao.cache(outcome.jobs.map { JobRow.from(it, now) })
+                val message = when {
+                    outcome.failed -> "دریافت ناموفق؛ نتایج قبلی حفظ شده‌اند."
+                    outcome.partial -> "${outcome.jobs.size} نتیجه · پوشش ناقص؛ جزئیات را بررسی کنید."
+                    else -> "${outcome.jobs.size} نتیجه · پایش عبارت‌ها کامل شد."
+                }
+                _scan.value = ScanState(false, message, outcome.reports,
+                    if (outcome.failed) null else outcome.jobs.map { it.key }.toSet())
+            } catch (e: CancellationException) {
+                _scan.value = _scan.value.copy(busy = false, message = "پایش لغو شد؛ داده قبلی حفظ شد.")
+                throw e
+            } catch (e: Exception) {
+                _scan.value = _scan.value.copy(busy = false, message = "خطا: ${e.message}")
+            }
+        }
+    }
+}
