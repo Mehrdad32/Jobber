@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "source": "https://github.com/mhndev/iran-geography",
   "osmAttribution": "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright",
   "sourceBlobs": {
@@ -85,9 +85,10 @@
     {
       "id": "ref:المهدی",
       "name": "المهدی",
-      "lat": 35.69537,
-      "lon": 51.34046,
-      "kind": "نقطه مرجع محله"
+      "lat": 35.77414,
+      "lon": 51.32798,
+      "kind": "نقطه مرجع محله",
+      "reference": "OpenStreetMap node 5637867282 (Almahdi - Simun Bolivar), https://mapcarta.com/N5637867282"
     },
     {
       "id": "ref:الهیه",

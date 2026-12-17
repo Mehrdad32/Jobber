@@ -70,17 +70,20 @@ fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Fo
     .replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT)
 
 object JobFilter {
-    fun matches(job: Job, config: SearchConfig): Boolean {
-        if (job.expired || (job.daysLeft ?: 0) < 0) return false
-        if (job.source == "jobvision" && !config.jobVisionEnabled || job.source == "irantalent" && !config.iranTalentEnabled || job.source == "jobinja" && !config.jobinjaEnabled) return false
-        if (job.salaryMax != null && job.salaryMax < config.minimum) return false
+    fun matches(job: Job, config: SearchConfig): Boolean = rejection(job, config) == null
+
+    internal fun rejection(job: Job, config: SearchConfig): String? {
+        if (job.expired || (job.daysLeft ?: 0) < 0) return "منقضی"
+        if (job.source == "jobvision" && !config.jobVisionEnabled || job.source == "irantalent" && !config.iranTalentEnabled || job.source == "jobinja" && !config.jobinjaEnabled) return "منبع غیرفعال"
+        if (job.salaryMax != null && job.salaryMax < config.minimum) return "حقوق"
         if (config.city == "tehran" && job.city.isNotBlank() &&
-            normalize(job.city) !in setOf("تهران", "tehran")) return false
+            normalize(job.city) !in setOf("تهران", "tehran")) return "شهر"
         val title = normalize(job.title)
         val includes = config.keywords().map(::normalize)
-        if (includes.isNotEmpty() && includes.none { term -> titleContains(title, term) }) return false
-        return config.exclude.lines().map(::normalize).filter(String::isNotBlank)
-            .none { titleContains(title, it) }
+        if (includes.isNotEmpty() && includes.none { term -> titleContains(title, term) }) return "عنوان"
+        if (config.exclude.lines().map(::normalize).filter(String::isNotBlank)
+            .any { titleContains(title, it) }) return "عبارت ممنوع"
+        return null
     }
     private fun titleContains(title: String, term: String): Boolean {
         if (term.isBlank()) return false

@@ -259,10 +259,17 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     scan.reports.forEach { r ->
                         HorizontalDivider()
                         JobText(sourceLabel(r.source) + " · " + r.keyword.ifBlank { "همه" }, fontWeight = FontWeight.Bold)
-                        JobText("دریافت: ${r.fetched} / ${r.total ?: "?"} · ${if (r.partial) "ناقص" else "کامل"}")
+                        JobText("دریافت: ${r.fetched} / ${r.total ?: "?"} · تطبیق: ${r.matched} · ${if (r.partial) "ناقص" else "کامل"}")
+                        if (r.rejected.isNotEmpty()) JobText("حذف با فیلتر: " + r.rejected.entries.joinToString("، ") { "${it.key}: ${it.value}" }, style = MaterialTheme.typography.bodySmall)
                         r.error?.let { JobText(it, color = MaterialTheme.colorScheme.error) }
                     }
-                } }, confirmButton = { TextButton(onClick = { diagnostics = false }) { JobText("بستن") } })
+                } }, confirmButton = { TextButton(onClick = { diagnostics = false }) { JobText("بستن") } },
+                dismissButton = { TextButton(onClick = { share(buildString {
+                    appendLine(scan.message)
+                    scan.reports.forEach { r ->
+                        appendLine("${sourceLabel(r.source)} | ${r.keyword} | fetched=${r.fetched} total=${r.total} matched=${r.matched} rejected=${r.rejected} partial=${r.partial} error=${r.error.orEmpty()}")
+                    }
+                }) }) { JobText("اشتراک گزارش") } })
             if (manual) ManualDialog(incoming.orEmpty(), { manual = false; consumeIncoming() }) { title, company, url ->
                 vm.manual(title, company, url); manual = false; consumeIncoming(); tab = 2; query = ""
             }

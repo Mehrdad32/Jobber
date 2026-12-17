@@ -7,3 +7,6 @@ Generation: match normalized neighborhood/address labels to named landmarks, are
 ## v2 additions
 جردن، عباس آباد (بهشتی)، جنت آباد، جنت آباد جنوبی، جنت آباد مرکزی، جنت آباد شمالی، میرداماد، ملاصدرا، سهروردی، ظفر، شریعتی، شهرک غرب، مطهری، پاسداران، فلسطین، جمهوری، اشرفی اصفهانی، ستارخان، کارگر شمالی، دماوند، نیایش، کامرانیه، خالد اسلامبولی، قائم مقام فراهانی، سرو، کاشانی، تهران ویلا
 Each new point carries the exact source reference. Long road names use a representative junction, not a centroid; alias labels are curated. Existing point identifiers preserved. No private data.
+
+## v3 correction
+Almahdi (District 5) now uses the named OSM neighborhood node https://www.openstreetmap.org/node/5637867282 (35.77414, 51.32798, verified via https://mapcarta.com/N5637867282). The previous point was not in District 5. Stable ID retained. Other reference points have not been comprehensively audited.

@@ -32,7 +32,11 @@ internal class GeoStore(context: Context) {
         val factor = root.optDouble("factor", 1.3).takeIf { it.isFinite() && it in 1.0..2.5 } ?: 1.3
         val green = root.optDouble("green", 5.0).takeIf { it.isFinite() && it in 0.1..100.0 } ?: 5.0
         val yellow = root.optDouble("yellow", 12.0).takeIf { it.isFinite() && it > green && it <= 200.0 } ?: maxOf(12.0, green + 1)
-        return GeoState(places, readPlace(root.optJSONObject("home")), aliases, factor, green, yellow)
+        val savedHome = readPlace(root.optJSONObject("home"))
+        val home = savedHome?.let { saved ->
+            if (saved.id.startsWith("ref:")) places.firstOrNull { it.id == saved.id } ?: saved else saved
+        }
+        return GeoState(places, home, aliases, factor, green, yellow)
     }
 
     fun setHome(place: GeoPlace?) {

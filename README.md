@@ -40,3 +40,6 @@ Compact job list hides salary and contract; outlined source chips, icon-only nav
 
 ## v0.5.2
 Jobinja parser tolerates individual unreadable cards and reports partial results, cleans login hints, normalizes city labels, supports allowed www redirects and response charset; diagnostics distinguish empty results from unrecognized HTML. No access-control bypass; HTTP 403/429 still stops that source. City-only Jobinja ads can be mapped to a location per ad or, by explicit opt-in, per company slug for Tehran ads missing a region. Explicit ad mapping wins. Selected location appears in cards. Search moved to top bar with dialog and overflow menu. No new dependencies, database changes or automatic build. Live Jobinja connectivity still needs device validation.
+
+## v0.5.3
+Correct the Almahdi neighborhood reference using OSM node 5637867282; saved home references resolve by stable ID on load, preserving custom coordinates. Add per-keyword matched/rejection diagnostics and shareable scan report; filtering semantics unchanged. Jobinja zero results are not diagnosed as a network or parser fix without device evidence. No new dependency or migration; CI manual.
