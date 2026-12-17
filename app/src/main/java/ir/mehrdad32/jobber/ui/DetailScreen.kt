@@ -142,7 +142,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                             }
                         }
                         IconButton(onClick = { askChatGPT(analysisPrompt(job, info, jalali)) }) {
-                            Icon(painterResource(R.drawable.ic_robot), "این کار برای من چطوری هست هوشی؟", tint = c.primary)
+                            Icon(painterResource(R.drawable.ic_robot), "تحلیل آگهی با هوش مصنوعی", tint = c.primary)
                         }
                     }
                     if (tr?.loading == true) {
@@ -188,8 +188,8 @@ private fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 internal fun analysisPrompt(job: JobRow, info: JobDetails?, jalali: Boolean): String = buildString {
-    appendLine("این کار برای من چطوری هست هوشی؟")
-    appendLine("لطفاً تطابق با سابقه و هدف شغلی من، اختیارات، حقوق، محل، ریسک‌ها و ارزش ارسال رزومه را بررسی کن.")
+    appendLine("این فرصت شغلی برای من مناسب است؟")
+    appendLine("لطفاً مسئولیت‌ها، شرایط احراز، اختیارات، حقوق، محل کار، ریسک‌ها و ارزش ارسال رزومه را بررسی کن. اگر اطلاعات کافی از سابقه و اهداف شغلی من داری، میزان تطابق را هم ارزیابی کن؛ در غیر این صورت اطلاعات شخصی یا شغلی مرا حدس نزن.")
     appendLine()
     appendLine("عنوان: ${job.title}")
     appendLine("شرکت: ${job.company}")

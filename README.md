@@ -49,3 +49,6 @@ Hide the determine-neighborhood hint on list cards without a supplied neighborho
 
 ## v0.5.5
 Track first discovery, pending-new indicator, explicit detail opens and external listing clicks locally. Newly inserted scan results receive a New chip until opened, clicked or manually reviewed; refreshing existing IDs never re-arms the badge. Previously stored ads are not retroactively marked new, and unknown historical interactions are not fabricated. Opening details does not change the separate reviewed flag. Interaction counters start at zero on non-destructive Room migration 2→3; counts are user actions, not website analytics or viewport impressions. Move scan status and cache provenance into the expandable radar panel. No new dependencies or automatic build. No personal data is included in source or tests.
+
+## v0.5.6
+Use a neutral, reusable AI job-analysis prompt and generic accessibility and clipboard labels. No changes to AI handoff behavior, database schema or dependencies. Manual CI only.

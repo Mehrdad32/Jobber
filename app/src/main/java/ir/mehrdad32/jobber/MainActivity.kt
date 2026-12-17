@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
     private fun openChatGPT(context: Context, text: String) {
         val pkg = "com.openai.chatgpt"
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Jobber · هوشی", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Jobber · تحلیل آگهی", text))
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .setPackage(pkg).putExtra(Intent.EXTRA_TEXT, text)
         if (runCatching { context.startActivity(send) }.isSuccess) {
