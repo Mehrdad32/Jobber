@@ -18,6 +18,8 @@ import ir.mehrdad32.jobber.JobberViewModel
 import ir.mehrdad32.jobber.data.JobRow
 import ir.mehrdad32.jobber.data.ApplicationRow
 import ir.mehrdad32.jobber.domain.JobDetails
+import ir.mehrdad32.jobber.domain.GeoState
+import ir.mehrdad32.jobber.domain.GeoEstimate
 import ir.mehrdad32.jobber.domain.sourceLabel
 import ir.mehrdad32.jobber.domain.needsEnglishTranslation
 
@@ -26,6 +28,7 @@ import ir.mehrdad32.jobber.domain.needsEnglishTranslation
 internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewModel.DetailState,
     jalali: Boolean, translation: JobberViewModel.TranslationState,
     translate: () -> Unit, shareText: (String) -> Unit, askChatGPT: (String) -> Unit,
+    geo: GeoState, estimate: GeoEstimate?, mapLocation: () -> Unit,
     back: () -> Unit, reload: () -> Unit, bookmark: () -> Unit,
     apply: () -> Unit, open: () -> Unit, share: () -> Unit) {
     val state = detail.takeIf { it.key == job.key }
@@ -35,7 +38,6 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
     val info = state?.result
     val canTranslate = listOf(job.title, info?.description.orEmpty(), info?.requirements.orEmpty()).any(::needsEnglishTranslation)
     val fields = info?.fields.orEmpty()
-    val location = listOf(job.city, job.region).filter { it.isNotBlank() }.joinToString("، ").ifBlank { "محل نامشخص" }
     val deadline = job.daysLeft?.let { "$it روز باقی‌مانده (آخرین دریافت)" }
         ?: fields.firstOrNull { it.first == "مهلت آگهی" }?.second?.let { "مهلت: ${JobDates.posted(it, jalali)}" }
         ?: "مهلت نامشخص"
@@ -79,7 +81,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                             JobText(salaryLabel(job), style = MaterialTheme.typography.titleMedium, color = c.primary)
                         }
                         Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            JobText(location, style = MaterialTheme.typography.bodySmall)
+                            GeoLocationLine(job, estimate, geo, mapLocation, showMapping = true)
                             JobText(if (job.posted.isBlank()) "انتشار نامشخص" else "انتشار: ${JobDates.posted(job.posted, jalali)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                             JobText(deadline, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                         }

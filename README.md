@@ -1,6 +1,6 @@
 # Jobber | جابر
 
-Android job radar and application tracker, v0.4.1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v0.5.0. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -31,3 +31,6 @@ Experimental Jobinja adapter reads public server-rendered HTML directly over HTT
 
 ## v0.4.1
 Compact job cards and details, display-only source filter, inline translation and ChatGPT handoff. User-triggered handoff copies original ad context and prompt to clipboard, attempts Android ACTION_SEND targeted to the official ChatGPT package, then app launch or web fallback. The destination app controls new-chat creation and sending; Jobber does not auto-submit. Adds workType to jobs with non-destructive Room migration 1→2. Old entries show unknown until refreshed. No new dependencies or automatic build. Verify migration on installed v0.4.0.
+
+## v0.5.0 — Offline GeoLite
+140 approximate Tehran neighborhood/landmark reference points bundled in the APK (see app/src/main/assets/geo/SOURCES.md, attribution © OpenStreetMap contributors). Select a home neighborhood or enter WGS84 coordinates locally. Tap an ad location to map an unknown Tehran region to a known reference point or a custom point; overrides apply across sources to the exact normalized region label, or to the individual job when no usable Tehran region is provided. Edit/delete mappings in Geo settings. Estimates are Haversine distance × configurable factor (default 1.3), one-way, not actual motorcycle routing. Default colors green ≤5 km, yellow ≤12 km, orange >12 km, configurable. Unresolved locations have no invented distance. Persist home, custom points, and mappings in private preferences; cache resolution by normalized region in memory, invalidating on home or mapping change. No network request, new dependencies, or Room changes. OSM attribution in Geo settings. Coverage and route approximation require device/user validation. Automatic CI stays disabled.

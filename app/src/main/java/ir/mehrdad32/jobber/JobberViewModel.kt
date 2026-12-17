@@ -20,6 +20,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
         .addMigrations(MIGRATION_1_2).build()
     private val dao = db.dao()
     private val settings = SettingsStore(app)
+    internal val geoStore = GeoStore(app)
     private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider())
     data class DetailState(val key: String = "", val loading: Boolean = false,
         val result: JobDetails? = null, val error: String? = null)

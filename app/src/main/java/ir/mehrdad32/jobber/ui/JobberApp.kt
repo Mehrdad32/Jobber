@@ -50,6 +50,11 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val message by vm.message.collectAsStateWithLifecycle()
     val detail by vm.detail.collectAsStateWithLifecycle()
     val translation by vm.translation.collectAsStateWithLifecycle()
+    val geo by vm.geoStore.state.collectAsStateWithLifecycle()
+    val resolver = remember(geo) { GeoResolver(geo) }
+    var geoSettings by rememberSaveable { mutableStateOf(false) }
+    var geoPick by remember { mutableStateOf<GeoPickRequest?>(null) }
+    fun mapJob(row: JobRow) { geoPick = GeoPickRequest(geoMappingKey(row.job()), geoMappingLabel(row.job())) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
@@ -98,6 +103,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 DetailScreen(row, appMap[row.key], detail, config.jalali, translation,
                     translate = { vm.translate(row) },
                     shareText = { text -> share(text) }, askChatGPT = askChatGPT,
+                    geo = geo, estimate = resolver.resolve(row.job()), mapLocation = { mapJob(row) },
                     back = { detailKey = null }, reload = { vm.loadDetails(row) },
                     bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
                     open = { open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
@@ -170,6 +176,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                     scope.launch { radarListState.scrollToItem(0) }
                                 }, label = { JobText("$label · $count") })
                             }
+                            TextButton(onClick = { geoSettings = true }) { JobText(if (geo.home == null) "تنظیم منزل" else "فاصله‌ها") }
                         }
                     }
                     if (tab == 3 && companyFilter == null) {
@@ -194,7 +201,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     } else {
                         if (tab == 3) item(key = "header:company") { TextButton(onClick = { companyFilter = null }) { JobText("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
                         items(displayed, key = { it.key }) { job ->
-                            JobCard(job, appMap[job.key], { detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
+                            JobCard(job, appMap[job.key], geo, resolver.resolve(job.job()), { mapJob(job) },
+                                { detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
                                 { selected = job.key },
                                 { share("${job.title}\n${job.company}\n${job.url}") })
                         }
@@ -202,7 +210,21 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     }
                 }
             }
-            if (settings) SettingsDialog(config, { settings = false }, { vm.save(it); settings = false })
+            if (settings) SettingsDialog(config, { settings = false }, { vm.save(it); settings = false },
+                openGeo = { settings = false; geoSettings = true })
+            if (geoSettings && geoPick == null) GeoSettingsDialog(geo, { geoSettings = false }, { geoPick = it },
+                { vm.geoStore.setHome(null) }, { vm.geoStore.removeMapping(it) }) { factor, green, yellow ->
+                    vm.geoStore.configure(factor, green, yellow); geoSettings = false
+                }
+            geoPick?.let { request ->
+                val remove: (() -> Unit)? = if (!request.home && geo.aliases.containsKey(request.key)) {
+                    { vm.geoStore.removeMapping(request.key); geoPick = null }
+                } else null
+                GeoPickerDialog(request, geo, close = { geoPick = null }, choose = { place ->
+                    if (request.home) vm.geoStore.setHome(place) else vm.geoStore.map(request.key, request.label, place)
+                    geoPick = null
+                }, remove = remove)
+            }
             if (diagnostics) AlertDialog(onDismissRequest = { diagnostics = false },
                 title = { JobText("وضعیت منابع") },
                 text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -335,7 +357,8 @@ internal fun workLabel(job: JobRow): String =
     listOf(job.workType, "دورکاری".takeIf { job.remote && !job.workType.contains("دورکاری") }.orEmpty())
         .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "نوع همکاری نامشخص" }
 
-@Composable private fun JobCard(job: JobRow, application: ApplicationRow?, details: () -> Unit, bookmark: () -> Unit,
+@Composable private fun JobCard(job: JobRow, application: ApplicationRow?, geo: GeoState, estimate: GeoEstimate?, mapLocation: () -> Unit,
+    details: () -> Unit, bookmark: () -> Unit,
     review: () -> Unit, select: () -> Unit, share: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Card(onClick = details, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
@@ -349,8 +372,7 @@ internal fun workLabel(job: JobRow): String =
                 JobText(sourceLabel(job.source), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
             JobText(job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            JobText(listOf(listOf(job.city, job.region).filter(String::isNotBlank).joinToString("، ").ifBlank { "محل نامشخص" },
-                workLabel(job)).joinToString(" · "), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            GeoLocationLine(job, estimate, geo, mapLocation, suffix = workLabel(job))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     JobText(salaryLabel(job), style = MaterialTheme.typography.labelMedium,
@@ -379,7 +401,7 @@ internal fun workLabel(job: JobRow): String =
         }
     }
 }
-@Composable private fun SettingsDialog(config: SearchConfig, close: () -> Unit, save: (SearchConfig) -> Unit) {
+@Composable private fun SettingsDialog(config: SearchConfig, close: () -> Unit, save: (SearchConfig) -> Unit, openGeo: () -> Unit) {
     var terms by remember(config) { mutableStateOf(config.terms) }
     var exclude by remember(config) { mutableStateOf(config.exclude) }
     var min by remember(config) { mutableStateOf(config.minimum.toString()) }
@@ -394,6 +416,7 @@ internal fun workLabel(job: JobRow): String =
         terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent || jobinja)
     AlertDialog(onDismissRequest = close, title = { JobText("تنظیمات پایش") },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = openGeo, modifier = Modifier.fillMaxWidth()) { JobText("موقعیت منزل و نگاشت محله‌ها") }
             OutlinedTextField(terms, { terms = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
                 visualTransformation = PersianDigitTransformation, label = { JobText("عبارت‌ها، هر خط یکی (حداکثر ۴۰)") }, minLines = 4, maxLines = 6)
             OutlinedTextField(exclude, { exclude = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
