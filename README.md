@@ -1,6 +1,6 @@
 # Jobber | جابر
 
-Android job radar and application tracker, v0.2.0. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v0.3.0. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -19,3 +19,6 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. Unit tests: `./gradlew :app:te
 
 ## Limits
 JobVision listing was verified on the user's Android device in v0.1.0; new endpoints and IranTalent require device validation. The endpoints are undocumented; implementations use public protocol observations from https://github.com/sepehr071/jobvision-mcp and https://github.com/sepehr071/iran-jobs-mcp. Jobinja and Quera are not yet integrated. Search is bounded by the chosen number of pages, matched against titles, and deduplicated by source/id, not across sources. Cached summaries are not proof of current validity; detailed responses are not stored persistently. No new dependencies or database schema changes. No personal data is seeded or committed. No automatic application submission.
+
+## v0.3.0 UI polish
+Unified full Material 3 color scheme, local Vazirmatn font (OFL), compact dashboard, clickable counters, clearer navigation and cards, dedicated detail layout, consistent status chips and timeline. No API/filter or database schema changes. Company initials are placeholders, not actual logos. Manual entry remains accessible in the top bar. No automatic CI or new dependency. Build/test on device.
