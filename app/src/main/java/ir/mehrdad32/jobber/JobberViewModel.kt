@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 data class ScanState(val busy: Boolean = false, val message: String = "هنوز پایش انجام نشده",
-    val reports: List<SearchReport> = emptyList(), val keys: Set<String>? = null)
+    val reports: List<SearchReport> = emptyList(), val snapshot: RadarSnapshot = RadarSnapshot())
 
 class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, JobDatabase::class.java, "jobber.db")
@@ -78,7 +78,8 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     val applications = dao.applications().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val events = dao.events().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val config = settings.config.stateIn(viewModelScope, SharingStarted.Eagerly, SearchConfig())
-    private val _scan = MutableStateFlow(ScanState())
+    private val radarStore = RadarSnapshotStore(app)
+    private val _scan = MutableStateFlow(ScanState(snapshot = radarStore.load()))
     val scan = _scan.asStateFlow()
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
@@ -118,22 +119,27 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
                         (it.source == "jobinja" && c.jobinjaEnabled)
                 }
                 require(enabled.isNotEmpty()) { "حداقل یک منبع فعال کنید" }
-                val all = mutableListOf<SearchOutcome>()
+                val all = mutableListOf<Pair<String, SearchOutcome>>()
                 for (p in enabled) {
-                    all += SearchEngine(p).scan(c) { index, count, term ->
+                    val result = SearchEngine(p).scan(c) { index, count, term ->
                         _scan.value = _scan.value.copy(message = "${sourceLabel(p.source)} · $index از $count · $term")
                     }
+                    all += p.source to result
                 }
-                val outcome = SearchOutcome(all.flatMap { it.jobs }.distinctBy { it.key }, all.flatMap { it.reports })
+                val outcome = SearchOutcome(all.flatMap { it.second.jobs }.distinctBy { it.key }, all.flatMap { it.second.reports })
                 val now = System.currentTimeMillis()
                 dao.cache(outcome.jobs.map { JobRow.from(it, now) })
+                // Publish one consistent per-source snapshot only after the Room transaction.
+                val snapshot = all.fold(_scan.value.snapshot) { previous, (source, result) ->
+                    previous.afterScan(source, result)
+                }
+                radarStore.save(snapshot)
                 val message = when {
                     outcome.failed -> "دریافت ناموفق؛ نتایج قبلی حفظ شده‌اند."
-                    outcome.partial -> "${outcome.jobs.size} نتیجه · پوشش ناقص؛ جزئیات را بررسی کنید."
+                    outcome.partial -> "${outcome.jobs.size} نتیجه در پایش جدید · پوشش ناقص؛ کش منابع ناقص حفظ شد."
                     else -> "${outcome.jobs.size} نتیجه · پایش عبارت‌ها کامل شد."
                 }
-                _scan.value = ScanState(false, message, outcome.reports,
-                    if (outcome.failed) null else outcome.jobs.map { it.key }.toSet())
+                _scan.value = ScanState(false, message, outcome.reports, snapshot)
             } catch (e: CancellationException) {
                 _scan.value = _scan.value.copy(busy = false, message = "پایش لغو شد؛ داده قبلی حفظ شد.")
                 throw e

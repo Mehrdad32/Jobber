@@ -20,7 +20,7 @@ data class GeoEstimate(val place: GeoPlace, val km: Double?, val manual: Boolean
 
 internal fun geoKey(text: String): String = normalize(text.asciiDigits()).filter(Char::isLetterOrDigit)
 private fun isTehran(city: String) = geoKey(city) in setOf("تهران", "tehran", "شهرتهران", "tehrancity")
-private fun meaningfulRegion(region: String) = geoKey(region).let {
+internal fun meaningfulRegion(region: String) = geoKey(region).let {
     it.isNotBlank() && it !in setOf("تهران", "tehran", "شهرتهران", "نامشخص", "unknown", "null")
 }
 internal fun geoMappingKey(job: Job): String =

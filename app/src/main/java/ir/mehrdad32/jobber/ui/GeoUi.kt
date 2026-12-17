@@ -44,7 +44,9 @@ private fun bandColor(km: Double, geo: GeoState): Color {
 internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
     onMap: () -> Unit, suffix: String = "", showMapping: Boolean = false) {
     val c = MaterialTheme.colorScheme
-    val loc = listOf(job.city, job.region.ifBlank { estimate?.place?.name.orEmpty() }).filter(String::isNotBlank).distinct().joinToString("، ").ifBlank { "محل نامشخص" }
+    val hasRegion = meaningfulRegion(job.region)
+    val region = if (hasRegion) job.region else estimate?.place?.name.orEmpty()
+    val loc = listOf(job.city, region).filter(String::isNotBlank).distinct().joinToString("، ").ifBlank { "محل نامشخص" }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         JobText(loc, Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -52,7 +54,7 @@ internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
         if (km != null) {
             JobText("(≈ ${number(km)} کیلومتر)", Modifier.clickable(onClick = onMap),
                 style = MaterialTheme.typography.labelMedium, color = bandColor(km, geo))
-        } else if (estimate == null) {
+        } else if (estimate == null && hasRegion && !showMapping) {
             JobText("(تعیین محله)", Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.primary)
         }
         if (suffix.isNotBlank()) JobText("· $suffix", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)

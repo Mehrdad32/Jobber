@@ -88,7 +88,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val detailRow = jobs.firstOrNull { it.key == detailKey }
     LaunchedEffect(detailRow?.key) { detailRow?.let { vm.loadDetails(it) } }
     BackHandler(detailKey != null) { detailKey = null }
-    val radar = jobs.filter { it.source != "manual" && (scan.keys == null || it.key in scan.keys.orEmpty()) &&
+    val radar = jobs.filter { it.source != "manual" && scan.snapshot.includes(it.source, it.key) &&
         (!config.hideSeen || !it.reviewed) && JobFilter.matches(it.job(), config) }
     val stored = jobs.filter { it.bookmarked }
     val displayed = when (tab) {
@@ -305,8 +305,14 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
             }
             if (scan.busy) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)))
             JobText(scan.message, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            if (scan.keys == null && hasCache) JobText("نتایج ذخیره‌شده · فعال بودن فعلی تأیید نشده.",
-                style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            val enabledSources = listOfNotNull("jobvision".takeIf { config.jobVisionEnabled },
+                "irantalent".takeIf { config.iranTalentEnabled }, "jobinja".takeIf { config.jobinjaEnabled })
+            val unverified = enabledSources.filter { it in scan.snapshot.incompleteSources || it !in scan.snapshot.keysBySource }
+            if (hasCache && (scan.reports.isEmpty() || unverified.isNotEmpty())) {
+                JobText(if (unverified.isEmpty()) "نتایج آخرین پایش ذخیره‌شده"
+                    else "کش تأییدنشده: " + unverified.joinToString("، ") { sourceLabel(it) },
+                    style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            }
             if (expanded) {
                 HorizontalDivider(color = c.outlineVariant)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

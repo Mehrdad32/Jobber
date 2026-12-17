@@ -43,3 +43,6 @@ Jobinja parser tolerates individual unreadable cards and reports partial results
 
 ## v0.5.3
 Correct the Almahdi neighborhood reference using OSM node 5637867282; saved home references resolve by stable ID on load, preserving custom coordinates. Add per-keyword matched/rejection diagnostics and shareable scan report; filtering semantics unchanged. Jobinja zero results are not diagnosed as a network or parser fix without device evidence. No new dependency or migration; CI manual.
+
+## v0.5.4
+Hide the determine-neighborhood hint on list cards without a supplied neighborhood; mapping remains available in details and by tapping location. Persist per-source radar visibility independently of ViewModel lifetime. Complete scans replace only that source's visible keys, including genuine zero-result scans; incomplete/failed scans retain previously visible cached rows and merge new results. Initial legacy cache remains visible until a complete scan of its source. Cache provenance is labeled; stored applications and bookmarks unaffected. No new dependency or Room migration, manual CI only. Actual Jobinja response and UI behavior still need on-device verification.
