@@ -17,7 +17,11 @@ data class JobRow(
     val salaryMin: Long?, val salaryMax: Long?, val posted: String, val daysLeft: Int?,
     val expired: Boolean, val url: String, val remote: Boolean, val lastSeen: Long,
     val bookmarked: Boolean = false, val reviewed: Boolean = false,
-    @ColumnInfo(defaultValue = "''") val workType: String = ""
+    @ColumnInfo(defaultValue = "''") val workType: String = "",
+    @ColumnInfo(defaultValue = "0") val firstDiscoveredAt: Long = 0,
+    @ColumnInfo(defaultValue = "0") val detailOpenCount: Long = 0,
+    @ColumnInfo(defaultValue = "0") val originalClickCount: Long = 0,
+    @ColumnInfo(defaultValue = "0") val newPending: Boolean = false
 ) {
     fun job() = Job(source, externalId, title, company, city, region, salaryMin, salaryMax, posted, daysLeft, expired, url, remote, workType)
     companion object {
@@ -26,6 +30,14 @@ data class JobRow(
             job.daysLeft, job.expired, job.url, job.remote, now, workType = job.workType)
     }
 }
+
+/** Preserve local interaction metadata when the provider refreshes a job. */
+internal fun mergeScanRow(row: JobRow, old: JobRow?): JobRow =
+    if (old == null) row.copy(firstDiscoveredAt = row.lastSeen, newPending = !row.reviewed)
+    else row.copy(bookmarked = old.bookmarked, reviewed = old.reviewed,
+        workType = row.workType.ifBlank { old.workType },
+        firstDiscoveredAt = old.firstDiscoveredAt, detailOpenCount = old.detailOpenCount,
+        originalClickCount = old.originalClickCount, newPending = old.newPending)
 
 @Entity(tableName = "applications")
 data class ApplicationRow(@PrimaryKey val jobKey: String, val stage: String, val appliedAt: Long,
@@ -43,15 +55,16 @@ abstract class JobDao {
     @Query("SELECT * FROM jobs WHERE `key` = :key") abstract suspend fun find(key: String): JobRow?
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun put(row: JobRow)
     @Query("UPDATE jobs SET bookmarked = :value WHERE `key` = :key") abstract suspend fun bookmark(key: String, value: Boolean)
-    @Query("UPDATE jobs SET reviewed = :value WHERE `key` = :key") abstract suspend fun review(key: String, value: Boolean)
+    @Query("UPDATE jobs SET reviewed = :value, newPending = CASE WHEN :value = 1 THEN 0 ELSE newPending END WHERE `key` = :key") abstract suspend fun review(key: String, value: Boolean)
+    @Query("UPDATE jobs SET detailOpenCount = detailOpenCount + 1, newPending = 0 WHERE `key` = :key") abstract suspend fun detailOpened(key: String)
+    @Query("UPDATE jobs SET originalClickCount = originalClickCount + 1, newPending = 0 WHERE `key` = :key") abstract suspend fun originalClicked(key: String)
     @Query("SELECT * FROM applications WHERE jobKey = :key") abstract suspend fun application(key: String): ApplicationRow?
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putApplication(row: ApplicationRow)
     @Insert abstract suspend fun putEvent(event: EventRow)
     @Transaction open suspend fun cache(rows: List<JobRow>) {
         rows.forEach { row ->
             val old = find(row.key)
-            put(row.copy(bookmarked = old?.bookmarked ?: false, reviewed = old?.reviewed ?: false,
-                workType = row.workType.ifBlank { old?.workType.orEmpty() }))
+            put(mergeScanRow(row, old))
         }
     }
     @Transaction open suspend fun record(key: String, stage: String, at: Long, note: String) {
@@ -65,13 +78,21 @@ abstract class JobDao {
         putEvent(EventRow(jobKey = key, stage = stage, at = at, note = note))
     }
 }
-@Database(entities = [JobRow::class, ApplicationRow::class, EventRow::class], version = 2, exportSchema = true)
+@Database(entities = [JobRow::class, ApplicationRow::class, EventRow::class], version = 3, exportSchema = true)
 abstract class JobDatabase : RoomDatabase() {
     abstract fun dao(): JobDao
 }
 internal val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE jobs ADD COLUMN workType TEXT NOT NULL DEFAULT ''")
+    }
+}
+internal val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE jobs ADD COLUMN firstDiscoveredAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE jobs ADD COLUMN detailOpenCount INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE jobs ADD COLUMN originalClickCount INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE jobs ADD COLUMN newPending INTEGER NOT NULL DEFAULT 0")
     }
 }
 private val Context.settingsStore by preferencesDataStore(name = "jobber_settings")

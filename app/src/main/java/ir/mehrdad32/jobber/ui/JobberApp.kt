@@ -109,7 +109,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     geo = geo, estimate = resolver.resolve(row.job()), mapLocation = { mapJob(row) }, config = config,
                     back = { detailKey = null }, reload = { vm.loadDetails(row) },
                     bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
-                    open = { open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
+                    open = { vm.originalClicked(row); open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
             } else Scaffold(
                 snackbarHost = { SnackbarHost(snack) },
                 containerColor = MaterialTheme.colorScheme.background,
@@ -211,7 +211,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         if (tab == 3) item(key = "header:company") { TextButton(onClick = { companyFilter = null }) { JobText("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
                         items(displayed, key = { it.key }) { job ->
                             JobCard(job, appMap[job.key], geo, resolver.resolve(job.job()), { mapJob(job) },
-                                { detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
+                                { vm.detailOpened(job); detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
                                 { selected = job.key },
                                 { share("${job.title}\n${job.company}\n${job.url}") })
                         }
@@ -304,6 +304,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 }
             }
             if (scan.busy) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)))
+            if (expanded) {
             JobText(scan.message, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             val enabledSources = listOfNotNull("jobvision".takeIf { config.jobVisionEnabled },
                 "irantalent".takeIf { config.iranTalentEnabled }, "jobinja".takeIf { config.jobinjaEnabled })
@@ -313,7 +314,6 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     else "کش تأییدنشده: " + unverified.joinToString("، ") { sourceLabel(it) },
                     style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
-            if (expanded) {
                 HorizontalDivider(color = c.outlineVariant)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     JobText("خلاصه رادار", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -406,6 +406,12 @@ internal fun workLabel(job: JobRow): String =
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 JobText(job.company.ifBlank { "کارفرما نامشخص" }, Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                if (job.newPending && !job.reviewed) {
+                    Surface(shape = RoundedCornerShape(7.dp), color = c.primaryContainer, modifier = Modifier.padding(horizontal = 5.dp)) {
+                        JobText("جدید", Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall, color = c.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                    }
+                }
                 SourceChip(job.source)
             }
             JobText(job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

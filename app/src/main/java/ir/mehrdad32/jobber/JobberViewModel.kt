@@ -17,7 +17,7 @@ data class ScanState(val busy: Boolean = false, val message: String = "هنوز 
 
 class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, JobDatabase::class.java, "jobber.db")
-        .addMigrations(MIGRATION_1_2).build()
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     private val dao = db.dao()
     private val settings = SettingsStore(app)
     internal val geoStore = GeoStore(app)
@@ -95,6 +95,8 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     fun save(c: SearchConfig) = write { settings.save(c) }
     fun bookmark(row: JobRow) = write { dao.bookmark(row.key, !row.bookmarked) }
     fun review(row: JobRow) = write { dao.review(row.key, !row.reviewed) }
+    fun detailOpened(row: JobRow) = write { dao.detailOpened(row.key) }
+    fun originalClicked(row: JobRow) = write { dao.originalClicked(row.key) }
     fun record(key: String, stage: ApplicationStage, note: String, at: Long) = write {
         dao.record(key, stage.name, at, note.trim())
     }

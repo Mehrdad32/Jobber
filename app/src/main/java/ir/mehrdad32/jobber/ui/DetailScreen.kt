@@ -90,6 +90,10 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                     }
                     if (job.expired) MetaChip("منقضی")
                     app?.let { ApplicationChip(it.stage) }
+                    if (job.detailOpenCount > 0 || job.originalClickCount > 0) {
+                        JobText("بازدید جزئیات: ${job.detailOpenCount} · کلیک آگهی اصلی: ${job.originalClickCount}",
+                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    }
                 }
             }
             if (state == null || state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
