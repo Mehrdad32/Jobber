@@ -107,6 +107,7 @@ class SettingsStore(private val context: Context) {
     private val jobVision = booleanPreferencesKey("jobvision_enabled")
     private val iranTalent = booleanPreferencesKey("irantalent_enabled")
     private val jobinja = booleanPreferencesKey("jobinja_enabled")
+    private val quera = booleanPreferencesKey("quera_enabled")
     private val salaryPreferred = longPreferencesKey("salary_preferred")
     private val salaryHigh = longPreferencesKey("salary_high")
     private val companySmall = intPreferencesKey("company_small")
@@ -146,7 +147,7 @@ class SettingsStore(private val context: Context) {
         SearchConfig(p[terms] ?: SearchConfig.DEFAULT_TERMS, p[exclude] ?: "", p[city] ?: "tehran",
             p[minimum] ?: 150, p[pages] ?: 2, p[hideSeen] ?: true, p[jalali] ?: true,
             p[jobVision] ?: true, p[iranTalent] ?: true, p[jobinja] ?: true,
-            p[salaryPreferred] ?: 150, p[salaryHigh] ?: 200, p[companySmall] ?: 10, p[companyMedium] ?: 50)
+            p[salaryPreferred] ?: 150, p[salaryHigh] ?: 200, p[companySmall] ?: 10, p[companyMedium] ?: 50, p[quera] ?: false)
     }
     suspend fun save(c: SearchConfig) {
         context.settingsStore.edit { p ->
@@ -154,7 +155,7 @@ class SettingsStore(private val context: Context) {
             p[minimum] = c.minimum; p[pages] = c.pages; p[hideSeen] = c.hideSeen
             p[jalali] = c.jalali; p[jobVision] = c.jobVisionEnabled; p[iranTalent] = c.iranTalentEnabled; p[jobinja] = c.jobinjaEnabled
             p[salaryPreferred] = c.salaryPreferred; p[salaryHigh] = c.salaryHigh
-            p[companySmall] = c.companySmall; p[companyMedium] = c.companyMedium
+            p[companySmall] = c.companySmall; p[companyMedium] = c.companyMedium; p[quera] = c.queraEnabled
         }
     }
 }

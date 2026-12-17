@@ -21,7 +21,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = db.dao()
     private val settings = SettingsStore(app)
     internal val geoStore = GeoStore(app)
-    private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider())
+    private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider(), QueraProvider())
     data class DetailState(val key: String = "", val loading: Boolean = false,
         val result: JobDetails? = null, val error: String? = null)
     private val _detail = MutableStateFlow(DetailState())
@@ -120,7 +120,8 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
                 val enabled = providers.filter {
                     (it.source == "jobvision" && c.jobVisionEnabled) ||
                         (it.source == "irantalent" && c.iranTalentEnabled) ||
-                        (it.source == "jobinja" && c.jobinjaEnabled)
+                        (it.source == "jobinja" && c.jobinjaEnabled) ||
+                        (it.source == "quera" && c.queraEnabled)
                 }
                 require(enabled.isNotEmpty()) { "حداقل یک منبع فعال کنید" }
                 val all = mutableListOf<Pair<String, SearchOutcome>>()

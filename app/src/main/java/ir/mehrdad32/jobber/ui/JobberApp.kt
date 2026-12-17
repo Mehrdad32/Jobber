@@ -137,9 +137,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 if (tab == 0) DropdownMenuItem(text = { JobText(if (radarView.active()) "مرتب‌سازی و فیلتر (فعال)" else "مرتب‌سازی و فیلتر رادار") },
                                     leadingIcon = { Icon(Icons.Default.List, null) }, onClick = { menuOpen = false; radarViewOpen = true })
-                                DropdownMenuItem(text = { JobText("افزودن دستی") }, onClick = { menuOpen = false; manual = true })
-                                DropdownMenuItem(text = { JobText("وضعیت منابع") }, onClick = { menuOpen = false; diagnostics = true })
-                                DropdownMenuItem(text = { JobText("تنظیمات") }, onClick = { menuOpen = false; settings = true })
+                                DropdownMenuItem(text = { JobText("افزودن دستی") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { menuOpen = false; manual = true })
+                                DropdownMenuItem(text = { JobText("وضعیت منابع") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; diagnostics = true })
+                                DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
                             }
                         }
                     }) },
@@ -187,7 +187,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     if (tab == 0) item(key = "header:sources") {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("all" to "همه", "jobvision" to "جاب‌ویژن", "jobinja" to "جابینجا", "irantalent" to "ایران‌تلنت").forEach { (id, label) ->
+                            listOf("all" to "همه", "jobvision" to "جاب‌ویژن", "jobinja" to "جابینجا", "irantalent" to "ایران‌تلنت", "quera" to "کوئرا").forEach { (id, label) ->
                                 val count = if (id == "all") visibleRadar.size else visibleRadar.count { it.source == id }
                                 FilterChip(selected = sourceFilter == id, onClick = {
                                     sourceFilter = id
@@ -266,9 +266,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 title = { JobText("وضعیت منابع") },
                 text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    JobText("جاب‌ویژن، ایران‌تلنت و جابینجا · اتصال مستقیم HTTPS")
+                    JobText("جاب‌ویژن، ایران‌تلنت، جابینجا و کوئرا · اتصال مستقیم HTTPS")
                     JobText(scan.message)
-                    JobText("کوئرا: هنوز پیاده‌سازی نشده است.")
+                    JobText("کوئرا: ${if (config.queraEnabled) "فعال (آزمایشی)" else "غیرفعال"}")
                     scan.reports.forEach { r ->
                         HorizontalDivider()
                         JobText(sourceLabel(r.source) + " · " + r.keyword.ifBlank { "همه" }, fontWeight = FontWeight.Bold)
@@ -320,7 +320,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
             if (expanded) {
             JobText(scan.message, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             val enabledSources = listOfNotNull("jobvision".takeIf { config.jobVisionEnabled },
-                "irantalent".takeIf { config.iranTalentEnabled }, "jobinja".takeIf { config.jobinjaEnabled })
+                "irantalent".takeIf { config.iranTalentEnabled }, "jobinja".takeIf { config.jobinjaEnabled }, "quera".takeIf { config.queraEnabled })
             val unverified = enabledSources.filter { it in scan.snapshot.incompleteSources || it !in scan.snapshot.keysBySource }
             if (hasCache && (scan.reports.isEmpty() || unverified.isNotEmpty())) {
                 JobText(if (unverified.isEmpty()) "نتایج آخرین پایش ذخیره‌شده"
@@ -342,7 +342,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     MetaChip("${config.minimum}+ میلیون")
                     MetaChip("${config.keywords().size} عبارت")
                 }
-                JobText(listOfNotNull("جاب‌ویژن".takeIf { config.jobVisionEnabled }, "ایران‌تلنت".takeIf { config.iranTalentEnabled }, "جابینجا".takeIf { config.jobinjaEnabled }).joinToString(" · ") +
+                JobText(listOfNotNull("جاب‌ویژن".takeIf { config.jobVisionEnabled }, "ایران‌تلنت".takeIf { config.iranTalentEnabled }, "جابینجا".takeIf { config.jobinjaEnabled }, "کوئرا".takeIf { config.queraEnabled }).joinToString(" · ") +
                     " | حقوق نامشخص محفوظ", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
         }
@@ -466,6 +466,7 @@ internal fun workLabel(job: JobRow): String =
     var jobVision by remember(config) { mutableStateOf(config.jobVisionEnabled) }
     var iranTalent by remember(config) { mutableStateOf(config.iranTalentEnabled) }
     var jobinja by remember(config) { mutableStateOf(config.jobinjaEnabled) }
+    var quera by remember(config) { mutableStateOf(config.queraEnabled) }
     var preferred by remember(config) { mutableStateOf(config.salaryPreferred.toString()) }
     var high by remember(config) { mutableStateOf(config.salaryHigh.toString()) }
     var small by remember(config) { mutableStateOf(config.companySmall.toString()) }
@@ -477,7 +478,7 @@ internal fun workLabel(job: JobRow): String =
     val bandsValid = preferredValue != null && highValue != null && preferredValue in 1L..10000L && highValue in (preferredValue + 1)..10000L &&
         smallValue != null && mediumValue != null && smallValue in 1..100000 && mediumValue in smallValue..100000
     val valid = min.asciiDigits().toLongOrNull() in 0L..10000L && pages.asciiDigits().toIntOrNull() in 1..5 &&
-        terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent || jobinja) && bandsValid
+        terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent || jobinja || quera) && bandsValid
     AlertDialog(onDismissRequest = close, title = { JobText("تنظیمات پایش") },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = openGeo, modifier = Modifier.fillMaxWidth()) { JobText("موقعیت منزل و نگاشت محله‌ها") }
@@ -513,10 +514,11 @@ internal fun workLabel(job: JobRow): String =
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobVision, { jobVision = it }); JobText("جاب‌ویژن") }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(iranTalent, { iranTalent = it }); JobText("ایران‌تلنت (آزمایشی)") }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobinja, { jobinja = it }); JobText("جابینجا (آزمایشی)") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(quera, { quera = it }); JobText("کوئرا (آزمایشی)") }
             TextButton(onClick = { terms = SearchConfig.DEFAULT_TERMS }) { JobText("بازنشانی عبارت‌های مدیریتی") }
         } }, confirmButton = { TextButton(enabled = valid, onClick = {
             save(SearchConfig(terms, exclude, city, min.asciiDigits().toLong(), pages.asciiDigits().toInt(), hide, jalali, jobVision, iranTalent, jobinja,
-                preferred.asciiDigits().toLong(), high.asciiDigits().toLong(), small.asciiDigits().toInt(), medium.asciiDigits().toInt()))
+                preferred.asciiDigits().toLong(), high.asciiDigits().toLong(), small.asciiDigits().toInt(), medium.asciiDigits().toInt(), quera))
         }) { JobText("ذخیره") } }, dismissButton = { TextButton(onClick = close) { JobText("لغو") } })
 }
 @Composable private fun BandField(value: String, change: (String) -> Unit, label: String, modifier: Modifier) {

@@ -27,7 +27,8 @@ data class SearchConfig(
     val salaryPreferred: Long = 150,
     val salaryHigh: Long = 200,
     val companySmall: Int = 10,
-    val companyMedium: Int = 50
+    val companyMedium: Int = 50,
+    val queraEnabled: Boolean = false
 ) {
     fun keywords() = terms.lines().map(String::trim).filter(String::isNotBlank).distinct()
     companion object {
@@ -53,6 +54,7 @@ fun sourceLabel(source: String) = when(source) {
     "jobvision" -> "جاب‌ویژن"
     "irantalent" -> "ایران‌تلنت"
     "jobinja" -> "جابینجا"
+    "quera" -> "کوئرا"
     else -> "دستی"
 }
 
@@ -74,7 +76,7 @@ object JobFilter {
 
     internal fun rejection(job: Job, config: SearchConfig): String? {
         if (job.expired || (job.daysLeft ?: 0) < 0) return "منقضی"
-        if (job.source == "jobvision" && !config.jobVisionEnabled || job.source == "irantalent" && !config.iranTalentEnabled || job.source == "jobinja" && !config.jobinjaEnabled) return "منبع غیرفعال"
+        if (job.source == "jobvision" && !config.jobVisionEnabled || job.source == "irantalent" && !config.iranTalentEnabled || job.source == "jobinja" && !config.jobinjaEnabled || job.source == "quera" && !config.queraEnabled) return "منبع غیرفعال"
         if (job.salaryMax != null && job.salaryMax < config.minimum) return "حقوق"
         if (config.city == "tehran" && job.city.isNotBlank() &&
             normalize(job.city) !in setOf("تهران", "tehran")) return "شهر"

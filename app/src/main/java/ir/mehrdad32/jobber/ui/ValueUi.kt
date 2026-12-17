@@ -28,6 +28,7 @@ internal fun SourceChip(source: String) {
         "jobvision" -> if (dark) Color(0xFF91C4FF) else Color(0xFF235B99)
         "jobinja" -> if (dark) Color(0xFF72E0BC) else Color(0xFF006B58)
         "irantalent" -> if (dark) Color(0xFFFFCB86) else Color(0xFF8A4F00)
+        "quera" -> if (dark) Color(0xFFD4B7FF) else Color(0xFF68429A)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(shape = RoundedCornerShape(8.dp), color = tint.copy(alpha = 0.08f),

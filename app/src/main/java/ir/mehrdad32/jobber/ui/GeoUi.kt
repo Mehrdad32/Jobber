@@ -1,6 +1,8 @@
 package ir.mehrdad32.jobber.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,7 +41,7 @@ private fun bandColor(km: Double, geo: GeoState): Color {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
     onMap: () -> Unit, suffix: String = "", showMapping: Boolean = false) {
@@ -47,12 +49,14 @@ internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
     val hasRegion = meaningfulRegion(job.region)
     val region = if (hasRegion) job.region else estimate?.place?.name.orEmpty()
     val loc = listOf(job.city, region).filter(String::isNotBlank).distinct().joinToString("، ").ifBlank { "محل نامشخص" }
+    val locationGesture = if (estimate == null) Modifier.clickable(onClick = onMap)
+        else Modifier.combinedClickable(onClick = {}, onLongClick = onMap, onLongClickLabel = "اصلاح موقعیت")
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        JobText(loc, Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        JobText(loc, locationGesture, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         val km = estimate?.km
         if (km != null) {
-            JobText("(≈ ${number(km)} کیلومتر)", Modifier.clickable(onClick = onMap),
+            JobText("(≈ ${number(km)} کیلومتر)", locationGesture,
                 style = MaterialTheme.typography.labelMedium, color = bandColor(km, geo))
         } else if (estimate == null && hasRegion && !showMapping) {
             JobText("(تعیین محله)", Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.primary)
@@ -60,7 +64,7 @@ internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
         if (suffix.isNotBlank()) JobText("· $suffix", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         if (showMapping) {
             if (estimate != null) JobText("مرجع: ${estimate.place.name}${if (estimate.manual) " (دستی)" else ""}",
-                Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                locationGesture, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             else if (hasRegion) JobText("اصلاح محله", Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.primary)
         }
     }
