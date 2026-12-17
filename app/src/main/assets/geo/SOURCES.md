@@ -13,3 +13,6 @@ Almahdi (District 5) now uses the named OSM neighborhood node https://www.openst
 
 ## v4 reference-data quality corrections
 Three erroneous reference points corrected using explicitly identified public neighborhood nodes and a street reference (individual source links are in the asset). The remaining reference set is not comprehensively validated. A preliminary name-based comparison against public neighborhood boundaries identified additional ambiguous labels; a mismatch alone is insufficient to identify a correct point. No boundary geometry is included or redistributed. Stable IDs retained. Distances remain estimates, not road routing.
+
+## v5 reference-data additions
+Add Amir Abad and Saeei neighborhood nodes and the Tavanir (Shahid Abbaspour) square reference, and replace the Abbas Abad / Beheshti intersection proxy with its named District 7 neighborhood node. Keep the existing Haft Tir and Almahdi IDs and all user-defined mappings. Each new or changed point includes its source in the asset. A square or neighborhood node is only a representative point. Distances are estimates using the user's existing configurable factor, not actual road routing.

@@ -44,6 +44,18 @@ class GeoLiteTest {
         assertNull(resolver.resolve(job("", "another/abcd", source = "jobinja")))
         assertNull(geoCompanyKey(job("ونک", "sample/abcd", source = "jobinja")))
     }
+    @Test fun newNeighborhoodAndSquareAliases() {
+        val points = listOf(
+            GeoPlace("amir", "امیرآباد", 35.73336, 51.39016),
+            GeoPlace("saei", "ساعی", 35.74121, 51.41616),
+            GeoPlace("tavanir", "توانیر", 35.74871, 51.40981),
+            GeoPlace("haft", "میدان هفت تیر", 35.71715, 51.42674)
+        )
+        val resolver = GeoResolver(GeoState(points))
+        mapOf("امیر آباد" to "amir", "Amirabad" to "amir", "ساعی" to "saei", "Saei" to "saei",
+            "میدان توانیر" to "tavanir", "Tavanir" to "tavanir", "هفت‌تیر" to "haft", "Haft Tir" to "haft")
+            .forEach { (name, id) -> assertEquals(name, id, resolver.resolve(job(name))?.place?.id) }
+    }
     @Test fun noHomeNoDistance() {
         val r = GeoResolver(GeoState(listOf(target))).resolve(job("سید خندان"))
         assertEquals(target.id, r?.place?.id)

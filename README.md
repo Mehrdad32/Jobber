@@ -61,3 +61,6 @@ Add experimental Quera Magnet public-page adapter, independently enabled in sett
 
 ## v0.7.1
 Correct three verified geographic reference-data errors, retain stable IDs and existing local mappings. A preliminary reference audit is not full validation; remaining ambiguous names require independent verification. No dependencies or database migration. Manual CI only.
+
+## v0.7.2
+Add Amir Abad, Saeei and Tavanir reference points, retain the existing Haft Tir point and extend aliases, and use the named Abbas Abad neighborhood reference rather than the intersection proxy. Company website fields open external HTTP(S) links; invalid or missing values remain plain text. Preserve existing commute factor and user mappings. Estimated distances are not road routing. Add unit-test cases for website validation and new aliases. No new dependencies or database migrations. Manual CI only.

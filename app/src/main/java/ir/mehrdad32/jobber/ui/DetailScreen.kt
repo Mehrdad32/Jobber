@@ -1,6 +1,10 @@
 package ir.mehrdad32.jobber.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -172,9 +178,21 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
 
 @Composable
 private fun Fact(label: String, value: String, modifier: Modifier = Modifier, band: ValueBand = ValueBand.NEUTRAL) {
+    val isWebsite = label == "وب‌سایت شرکت"
+    val website = if (isWebsite) companyWebsiteUrl(value) else null
+    val context = LocalContext.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         JobText(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        JobText(value, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = valueColor(band), localizeDigits = label != "وب‌سایت شرکت")
+        val valueModifier = if (website != null) Modifier.fillMaxWidth().clickable {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(website)).addCategory(Intent.CATEGORY_BROWSABLE)
+            runCatching { context.startActivity(intent) }.onFailure {
+                Toast.makeText(context, "باز کردن وب‌سایت ممکن نیست", Toast.LENGTH_SHORT).show()
+            }
+        } else Modifier.fillMaxWidth()
+        val style = if (website != null) MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline)
+            else MaterialTheme.typography.bodyMedium
+        JobText(value, valueModifier, style = style,
+            color = if (website != null) MaterialTheme.colorScheme.primary else valueColor(band), localizeDigits = !isWebsite)
     }
 }
 

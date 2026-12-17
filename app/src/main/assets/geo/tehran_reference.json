@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "source": "https://github.com/mhndev/iran-geography",
   "osmAttribution": "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright",
   "sourceBlobs": {
@@ -510,10 +510,10 @@
     {
       "id": "ref:عباسآبادبهشتی",
       "name": "عباس آباد (بهشتی)",
-      "lat": 35.730171,
-      "lon": 51.427109,
-      "kind": "نقطه مرجع تقریبی",
-      "reference": "tehran_intersection.json: شهید بهشتی دکتر مفتح"
+      "lat": 35.72796,
+      "lon": 51.43372,
+      "kind": "نقطه مرجع محله",
+      "reference": "OpenStreetMap node 5637866720; https://mapcarta.com/12636272 (Abbas Abad, Tehran District 7; representative neighborhood point, not exact company address)"
     },
     {
       "id": "ref:علموصنعت",
@@ -1210,6 +1210,30 @@
       "lat": 35.63858,
       "lon": 51.30145,
       "kind": "نقطه مرجع محله"
+    },
+    {
+      "id": "ref:امیرآباد",
+      "name": "امیرآباد",
+      "lat": 35.73336,
+      "lon": 51.39016,
+      "kind": "نقطه مرجع محله",
+      "reference": "OpenStreetMap node 5637866225; https://mapcarta.com/N5637866225"
+    },
+    {
+      "id": "ref:ساعی",
+      "name": "ساعی",
+      "lat": 35.74121,
+      "lon": 51.41616,
+      "kind": "نقطه مرجع محله",
+      "reference": "OpenStreetMap node 5637867643; https://mapcarta.com/N5637867643"
+    },
+    {
+      "id": "ref:توانیر",
+      "name": "توانیر",
+      "lat": 35.74871,
+      "lon": 51.40981,
+      "kind": "نقطه مرجع میدان",
+      "reference": "OpenStreetMap node 7845760799 (Tavanir / Shahid Abbaspour Square); https://mapcarta.com/N7845760799"
     }
   ]
 }
