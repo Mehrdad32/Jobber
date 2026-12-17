@@ -20,3 +20,6 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions also builds and
 
 ## Known limitations
 Only JobVision is implemented; the upstream endpoint and data schema are unofficial, informed by public documentation/code at https://github.com/sepehr071/jobvision-mcp (independent Kotlin implementation). Live access from Android is not yet verified. Search is bounded by the selected pages, title-matched, and uses a Tehran slug; other sources, automatic expiry refresh, cross-source dedupe, advanced scoring, profiles, English UI, Jalali calendar, backup and notifications are planned. Cached listings are not proof of current validity. No personal job data is seeded or committed. Debug builds may use different signing keys across CI runs; use a stable local debug key for updates that must preserve data.
+
+## v0.2.0
+Tap a job card for a dedicated details screen. JobVision and experimental IranTalent detail/search adapters use direct HTTPS. Sources are selectable in settings. Jalali default, optional Gregorian; timestamp storage is unchanged. Backdate the initial application with quick presets or manual date/time. Automatic CI on push is disabled; build locally. IranTalent and detail endpoints require on-device validation. No database schema change or new dependencies.

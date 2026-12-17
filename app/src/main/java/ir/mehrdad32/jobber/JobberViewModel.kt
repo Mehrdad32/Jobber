@@ -19,7 +19,25 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, JobDatabase::class.java, "jobber.db").build()
     private val dao = db.dao()
     private val settings = SettingsStore(app)
-    private val engine = SearchEngine(JobVisionProvider())
+    private val providers = listOf(JobVisionProvider(), IranTalentProvider())
+    data class DetailState(val key: String = "", val loading: Boolean = false,
+        val result: JobDetails? = null, val error: String? = null)
+    private val _detail = MutableStateFlow(DetailState())
+    val detail = _detail.asStateFlow()
+    private var detailTask: CoroutineJob? = null
+    fun loadDetails(row: JobRow) {
+        detailTask?.cancel()
+        val provider = providers.firstOrNull { it.source == row.source }
+        _detail.value = DetailState(row.key, loading = provider != null)
+        if (provider == null) return
+        detailTask = viewModelScope.launch {
+            try {
+                val result = provider.details(row.externalId)
+                _detail.value = DetailState(row.key, result = result)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _detail.value = DetailState(row.key, error = e.message ?: "دریافت جزئیات ناموفق") }
+        }
+    }
     val jobs = dao.jobs().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val applications = dao.applications().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val events = dao.events().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -40,8 +58,8 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     fun save(c: SearchConfig) = write { settings.save(c) }
     fun bookmark(row: JobRow) = write { dao.bookmark(row.key, !row.bookmarked) }
     fun review(row: JobRow) = write { dao.review(row.key, !row.reviewed) }
-    fun record(key: String, stage: ApplicationStage, note: String) = write {
-        dao.record(key, stage.name, System.currentTimeMillis(), note.trim())
+    fun record(key: String, stage: ApplicationStage, note: String, at: Long) = write {
+        dao.record(key, stage.name, at, note.trim())
     }
     fun manual(title: String, company: String, url: String) = write {
         val id = Regex("^https://(?:www\\.)?jobvision\\.ir/jobs/(\\d+)(?:[/?#].*)?$").matchEntire(url)?.groupValues?.get(1)
@@ -56,11 +74,20 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
         if (running?.isActive == true) return
         val c = config.value
         running = viewModelScope.launch {
-            _scan.value = _scan.value.copy(busy = true, message = "در حال اتصال به جاب‌ویژن", reports = emptyList())
+            _scan.value = _scan.value.copy(busy = true, message = "در حال اتصال به منابع", reports = emptyList())
             try {
-                val outcome = engine.scan(c) { index, count, term ->
-                    _scan.value = _scan.value.copy(message = "$index از $count · $term")
+                val enabled = providers.filter {
+                    (it.source == "jobvision" && c.jobVisionEnabled) ||
+                        (it.source == "irantalent" && c.iranTalentEnabled)
                 }
+                require(enabled.isNotEmpty()) { "حداقل یک منبع فعال کنید" }
+                val all = mutableListOf<SearchOutcome>()
+                for (p in enabled) {
+                    all += SearchEngine(p).scan(c) { index, count, term ->
+                        _scan.value = _scan.value.copy(message = "${sourceLabel(p.source)} · $index از $count · $term")
+                    }
+                }
+                val outcome = SearchOutcome(all.flatMap { it.jobs }.distinctBy { it.key }, all.flatMap { it.reports })
                 val now = System.currentTimeMillis()
                 dao.cache(outcome.jobs.map { JobRow.from(it, now) })
                 val message = when {

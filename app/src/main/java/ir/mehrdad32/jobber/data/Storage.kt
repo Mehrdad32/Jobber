@@ -53,6 +53,8 @@ abstract class JobDao {
     @Transaction open suspend fun record(key: String, stage: String, at: Long, note: String) {
         require(find(key) != null)
         val old = application(key)
+        require(at <= System.currentTimeMillis()) { "تاریخ ثبت نمی‌تواند در آینده باشد" }
+        require(old == null || at >= old.updatedAt) { "تاریخ مرحله نباید قبل از آخرین وضعیت باشد" }
         if (old?.stage == stage && note.isBlank()) return
         putApplication(ApplicationRow(key, stage, old?.appliedAt ?: at, at,
             if (note.isBlank()) old?.note.orEmpty() else note))
@@ -71,14 +73,19 @@ class SettingsStore(private val context: Context) {
     private val minimum = longPreferencesKey("minimum")
     private val pages = intPreferencesKey("pages")
     private val hideSeen = booleanPreferencesKey("hide_seen")
+    private val jalali = booleanPreferencesKey("jalali")
+    private val jobVision = booleanPreferencesKey("jobvision_enabled")
+    private val iranTalent = booleanPreferencesKey("irantalent_enabled")
     val config = context.settingsStore.data.map { p ->
         SearchConfig(p[terms] ?: SearchConfig.DEFAULT_TERMS, p[exclude] ?: "", p[city] ?: "tehran",
-            p[minimum] ?: 150, p[pages] ?: 2, p[hideSeen] ?: true)
+            p[minimum] ?: 150, p[pages] ?: 2, p[hideSeen] ?: true, p[jalali] ?: true,
+            p[jobVision] ?: true, p[iranTalent] ?: true)
     }
     suspend fun save(c: SearchConfig) {
         context.settingsStore.edit { p ->
             p[terms] = c.terms; p[exclude] = c.exclude; p[city] = c.city
             p[minimum] = c.minimum; p[pages] = c.pages; p[hideSeen] = c.hideSeen
+            p[jalali] = c.jalali; p[jobVision] = c.jobVisionEnabled; p[iranTalent] = c.iranTalentEnabled
         }
     }
 }

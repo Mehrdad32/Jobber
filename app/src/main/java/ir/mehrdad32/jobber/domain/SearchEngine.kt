@@ -3,7 +3,7 @@ package ir.mehrdad32.jobber.domain
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-data class SearchReport(val keyword: String, val fetched: Int, val total: Int?, val error: String?, val partial: Boolean)
+data class SearchReport(val keyword: String, val fetched: Int, val total: Int?, val error: String?, val partial: Boolean, val source: String = "jobvision")
 data class SearchOutcome(val jobs: List<Job>, val reports: List<SearchReport>) {
     val partial get() = reports.any { it.partial || it.error != null }
     val failed get() = reports.isNotEmpty() && reports.all { it.error != null && it.fetched == 0 }
@@ -37,9 +37,9 @@ class SearchEngine(private val provider: JobProvider) {
             catch (e: Exception) {
                 error = (e.message ?: e.javaClass.simpleName).take(200)
             }
-            reports += SearchReport(term, fetched, total, error, !completed || error != null)
+            reports += SearchReport(term, fetched, total, error, !completed || error != null, provider.source)
             if (error?.contains("HTTP 429") == true || error?.contains("HTTP 403") == true) {
-                terms.drop(i + 1).forEach { reports += SearchReport(it, 0, null, "Skipped after upstream block", true) }
+                terms.drop(i + 1).forEach { reports += SearchReport(it, 0, null, "Skipped after upstream block", true, provider.source) }
                 break
             }
             delay(180)

@@ -19,6 +19,41 @@ class JobVisionProvider : JobProvider {
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
 
+    override suspend fun details(externalId: String): JobDetails = withContext(Dispatchers.IO) {
+        require(externalId.matches(Regex("[0-9]+")))
+        val request = Request.Builder()
+            .url("https://candidateapi.jobvision.ir/api/v1/JobPost/Detail?jobPostId=$externalId")
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Accept-Language", "fa-IR,fa;q=0.9,en;q=0.8")
+            .header("Origin", "https://jobvision.ir")
+            .header("Referer", "https://jobvision.ir/")
+            .header("ngsw-bypass", "true")
+            .header("web-app-version", "19.0.184")
+            .header("page-route", "https://jobvision.ir/")
+            .get().build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("JobVision HTTP ${response.code}")
+            val envelope = JSONObject(response.body?.string() ?: error("Empty response"))
+            require(envelope.optBoolean("isSuccess", true)) { "JobVision rejected request" }
+            val d = envelope.optJSONObject("data") ?: error("Missing details")
+            val co = d.optJSONObject("company")
+            val fields = mutableListOf<Pair<String, String>>()
+            fun add(key: String, value: String) { if (value.isNotBlank()) fields.add(key to value) }
+            add("اندازه شرکت", label(co?.opt("size")))
+            add("نوع همکاری", label(d.opt("workType")))
+            add("سطح شغلی", label(d.opt("seniorityLevel")))
+            add("سابقه موردنیاز (سال)", d.string("requiredRelatedExperienceYears"))
+            add("جنسیت", label(d.opt("gender")))
+            add("وب‌سایت شرکت", co?.string("website").orEmpty())
+            add("مهلت آگهی", d.optJSONObject("expireTime")?.string("date").orEmpty())
+            add("وضعیت آگهی", if (d.optBoolean("isExpired")) "منقضی" else "")
+            if (d.optBoolean("isRemote")) add("دورکاری", "بله")
+            val benefits = d.optJSONArray("benefits")
+            if (benefits != null) add("مزایا", (0 until benefits.length()).map { label(benefits.opt(it)) }.filter { it.isNotBlank() }.joinToString("، "))
+            JobDetails(description = plainHtml(d.string("description")), fields = fields)
+        }
+    }
+
     override suspend fun search(keyword: String, city: String, page: Int, pageSize: Int): JobPage =
         withContext(Dispatchers.IO) {
             val body = JSONObject().put("keyword", keyword).put("sortBy", 0)

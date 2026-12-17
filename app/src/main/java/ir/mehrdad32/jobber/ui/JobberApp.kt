@@ -1,6 +1,8 @@
 package ir.mehrdad32.jobber.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,17 +46,22 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val config by vm.config.collectAsStateWithLifecycle()
     val scan by vm.scan.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val detail by vm.detail.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
     var manual by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
     var companyFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snack.showSnackbar(it); vm.clearMessage() } }
     LaunchedEffect(incoming) { if (incoming != null) manual = true }
     val appMap = applications.associateBy { it.jobKey }
+    val detailRow = jobs.firstOrNull { it.key == detailKey }
+    LaunchedEffect(detailRow?.key) { detailRow?.let { vm.loadDetails(it) } }
+    BackHandler(detailKey != null) { detailKey = null }
     val radar = jobs.filter { it.source != "manual" && (scan.keys == null || it.key in scan.keys.orEmpty()) &&
         (!config.hideSeen || !it.reviewed) && JobFilter.matches(it.job(), config) }
     val stored = jobs.filter { it.bookmarked }
@@ -67,11 +74,17 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
 
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Scaffold(
+            if (detailRow != null) {
+                val row = detailRow
+                DetailScreen(row, appMap[row.key], detail, config.jalali,
+                    back = { detailKey = null }, reload = { vm.loadDetails(row) },
+                    bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
+                    open = { open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
+            } else Scaffold(
                 snackbarHost = { SnackbarHost(snack) },
                 topBar = { TopAppBar(title = { Column {
                     Text("جابر", fontWeight = FontWeight.Bold)
-                    Text("JOBBER · 0.1.0", style = MaterialTheme.typography.labelSmall,
+                    Text("JOBBER · 0.2.0", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary)
                 } }, actions = {
                     IconButton(onClick = { diagnostics = true }) { Icon(Icons.Default.Info, "وضعیت منابع") }
@@ -108,7 +121,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 if (scan.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 Text(scan.message, style = MaterialTheme.typography.bodySmall)
                                 if (scan.keys == null && jobs.isNotEmpty()) Text("داده ذخیره‌شده؛ فعال بودن فعلی تأیید نشده.", style = MaterialTheme.typography.labelSmall)
-                                Text("جاب‌ویژن · ${config.keywords().size} عبارت · حقوق ${config.minimum} میلیون به بالا (توافقی محفوظ)",
+                                Text("${listOfNotNull("جاب‌ویژن".takeIf { config.jobVisionEnabled }, "ایران‌تلنت".takeIf { config.iranTalentEnabled }).joinToString(" + ")} · ${config.keywords().size} عبارت · سقف حقوق حداقل ${config.minimum} میلیون (نامشخص محفوظ)",
                                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             }
                         }
@@ -132,7 +145,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     } else {
                         if (tab == 3) item { TextButton(onClick = { companyFilter = null }) { Text("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
                         items(displayed, key = { it.key }) { job ->
-                            JobCard(job, appMap[job.key], { vm.bookmark(job) }, { vm.review(job) },
+                            JobCard(job, appMap[job.key], config.jalali, { detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
                                 { selected = job.key }, { open(job.url) },
                                 { share("${job.title}\n${job.company}\n${job.url}") })
                         }
@@ -145,12 +158,12 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 title = { Text("وضعیت منابع") },
                 text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("جاب‌ویژن · اتصال مستقیم HTTPS")
+                    Text("جاب‌ویژن و ایران‌تلنت · اتصال مستقیم HTTPS")
                     Text(scan.message)
-                    Text("جابینجا، ایران‌تلنت و کوئرا: هنوز پیاده‌سازی نشده‌اند.")
+                    Text("جابینجا و کوئرا: هنوز پیاده‌سازی نشده‌اند.")
                     scan.reports.forEach { r ->
                         HorizontalDivider()
-                        Text(r.keyword.ifBlank { "همه" }, fontWeight = FontWeight.Bold)
+                        Text(sourceLabel(r.source) + " · " + r.keyword.ifBlank { "همه" }, fontWeight = FontWeight.Bold)
                         Text("دریافت: ${r.fetched} / ${r.total ?: "?"} · ${if (r.partial) "ناقص" else "کامل"}")
                         r.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
@@ -159,8 +172,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 vm.manual(title, company, url); manual = false; consumeIncoming(); tab = 2; query = ""
             }
             selected?.let { key -> jobs.firstOrNull { it.key == key }?.let { job ->
-                ApplicationDialog(job, appMap[key], events.filter { it.jobKey == key }, { selected = null }) { status, note ->
-                    vm.record(key, status, note); selected = null
+                ApplicationDialog(job, appMap[key], events.filter { it.jobKey == key }, config.jalali, { selected = null }) { status, note, at ->
+                    vm.record(key, status, note, at); selected = null
                 }
             } }
         }
@@ -178,9 +191,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-@Composable private fun JobCard(job: JobRow, application: ApplicationRow?, bookmark: () -> Unit,
+@Composable private fun JobCard(job: JobRow, application: ApplicationRow?, jalali: Boolean, details: () -> Unit, bookmark: () -> Unit,
     review: () -> Unit, select: () -> Unit, open: () -> Unit, share: () -> Unit) {
-    ElevatedCard(Modifier.fillMaxWidth()) {
+    ElevatedCard(onClick = details, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -194,7 +207,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 }
             }
             val location = listOf(job.city, job.region).filter(String::isNotBlank).joinToString("، ").ifBlank { "محل نامشخص" }
-            Text(location + " · " + if (job.source == "jobvision") "جاب‌ویژن" else "دستی",
+            Text(location + " · " + sourceLabel(job.source),
                 style = MaterialTheme.typography.bodySmall)
             val salary = when {
                 job.salaryMin != null && job.salaryMax != null -> "${job.salaryMin} تا ${job.salaryMax} میلیون تومان"
@@ -203,7 +216,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 else -> "حقوق نامشخص"
             }
             Text(salary, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
-            if (job.posted.isNotBlank()) Text("انتشار: ${job.posted.take(10)}", style = MaterialTheme.typography.labelSmall)
+            if (job.posted.isNotBlank()) Text("انتشار: ${JobDates.posted(job.posted, jalali)}", style = MaterialTheme.typography.labelSmall)
             application?.let { Text(stage(it.stage), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -223,8 +236,11 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var pages by remember(config) { mutableStateOf(config.pages.toString()) }
     var city by remember(config) { mutableStateOf(config.city) }
     var hide by remember(config) { mutableStateOf(config.hideSeen) }
+    var jalali by remember(config) { mutableStateOf(config.jalali) }
+    var jobVision by remember(config) { mutableStateOf(config.jobVisionEnabled) }
+    var iranTalent by remember(config) { mutableStateOf(config.iranTalentEnabled) }
     val valid = min.toLongOrNull() in 0L..10000L && pages.toIntOrNull() in 1..5 &&
-        terms.lines().count { it.isNotBlank() } <= 40
+        terms.lines().count { it.isNotBlank() } <= 40 && (jobVision || iranTalent)
     AlertDialog(onDismissRequest = close, title = { Text("تنظیمات پایش") },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(terms, { terms = it }, label = { Text("عبارت‌ها، هر خط یکی (حداکثر ۴۰)") }, minLines = 4, maxLines = 6)
@@ -233,9 +249,15 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
             OutlinedTextField(pages, { pages = it }, label = { Text("صفحه برای هر عبارت (۱–۵)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(city == "tehran", { city = if (it) "tehran" else "" }); Text("فقط تهران") }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(hide, { hide = it }); Text("مخفی کردن دیده‌شده‌ها") }
+            Text("تقویم", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(jalali, { jalali = true }); Text("شمسی")
+                RadioButton(!jalali, { jalali = false }); Text("میلادی") }
+            Text("منابع جست‌وجو", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(jobVision, { jobVision = it }); Text("جاب‌ویژن") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(iranTalent, { iranTalent = it }); Text("ایران‌تلنت (آزمایشی)") }
             TextButton(onClick = { terms = SearchConfig.DEFAULT_TERMS }) { Text("بازنشانی عبارت‌های مدیریتی") }
         } }, confirmButton = { TextButton(enabled = valid, onClick = {
-            save(SearchConfig(terms, exclude, city, min.toLong(), pages.toInt(), hide))
+            save(SearchConfig(terms, exclude, city, min.toLong(), pages.toInt(), hide, jalali, jobVision, iranTalent))
         }) { Text("ذخیره") } }, dismissButton = { TextButton(onClick = close) { Text("لغو") } })
 }
 @Composable private fun ManualDialog(initialUrl: String, close: () -> Unit, save: (String, String, String) -> Unit) {
@@ -253,29 +275,54 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
         dismissButton = { TextButton(onClick = close) { Text("لغو") } })
 }
 @Composable private fun ApplicationDialog(job: JobRow, app: ApplicationRow?, events: List<EventRow>,
-    close: () -> Unit, save: (ApplicationStage, String) -> Unit) {
+    jalali: Boolean, close: () -> Unit, save: (ApplicationStage, String, Long) -> Unit) {
     var status by remember(job.key, app?.stage) { mutableStateOf(ApplicationStage.entries.firstOrNull { it.name == app?.stage } ?: ApplicationStage.APPLIED) }
     var note by remember(job.key) { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
+    var chosenDate by remember(job.key, jalali) { mutableStateOf(JobDates.date(System.currentTimeMillis(), jalali)) }
+    var chosenTime by remember(job.key, jalali) { mutableStateOf(JobDates.time(System.currentTimeMillis(), jalali)) }
+    val chosen = JobDates.parse(chosenDate, chosenTime, jalali)
+    val valid = chosen != null && chosen <= System.currentTimeMillis()
     AlertDialog(onDismissRequest = close, title = { Text(job.company.ifBlank { job.title }) },
         text = { Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(job.title)
-            app?.let { Text("ثبت اولیه: ${date(it.appliedAt)}", style = MaterialTheme.typography.bodySmall) }
+            app?.let { Text("ثبت اولیه: ${JobDates.format(it.appliedAt, jalali)}", style = MaterialTheme.typography.bodySmall) }
             Box {
                 OutlinedButton(onClick = { expanded = true }) { Text(status.fa) }
                 DropdownMenu(expanded, { expanded = false }) {
                     ApplicationStage.entries.forEach { s -> DropdownMenuItem(text = { Text(s.fa) }, onClick = { status = s; expanded = false }) }
                 }
             }
+            if (app == null) {
+                Text("تاریخ و ساعت ارسال رزومه", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(0 to "امروز", 1 to "دیروز", 3 to "۳ روز پیش").forEach { (days, name) ->
+                        TextButton(onClick = {
+                            val value = JobDates.daysAgo(days, jalali)
+                            chosenDate = JobDates.date(value, jalali)
+                            chosenTime = JobDates.time(value, jalali)
+                        }) { Text(name) }
+                    }
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(chosenDate, { chosenDate = it }, Modifier.weight(1.4f), singleLine = true,
+                            label = { Text(if (jalali) "شمسی" else "میلادی") }, isError = !valid)
+                        OutlinedTextField(chosenTime, { chosenTime = it }, Modifier.weight(1f), singleLine = true,
+                            label = { Text("HH:mm") }, isError = !valid)
+                    }
+                }
+                if (!valid) Text("تاریخ یا ساعت نامعتبر یا در آینده است.", color = MaterialTheme.colorScheme.error)
+            }
             OutlinedTextField(note, { note = it }, label = { Text("یادداشت این مرحله") }, minLines = 2)
             if (events.isNotEmpty()) Text("تاریخچه", fontWeight = FontWeight.Bold)
             events.forEach { event ->
                 HorizontalDivider()
                 Text(stage(event.stage), fontWeight = FontWeight.Medium)
-                Text(date(event.at), style = MaterialTheme.typography.labelSmall)
+                Text(JobDates.format(event.at, jalali), style = MaterialTheme.typography.labelSmall)
                 if (event.note.isNotBlank()) Text(event.note)
             }
             if (app == null) Text("ثبت محلی است؛ رزومه از این برنامه ارسال نمی‌شود.", style = MaterialTheme.typography.bodySmall)
-        } }, confirmButton = { TextButton(onClick = { save(status, note) }) { Text("ثبت وضعیت") } },
+        } }, confirmButton = { TextButton(enabled = app != null || valid, onClick = { save(status, note, if (app == null) chosen ?: return@TextButton else System.currentTimeMillis()) }) { Text("ثبت وضعیت") } },
         dismissButton = { TextButton(onClick = close) { Text("بستن") } })
 }
