@@ -16,7 +16,8 @@ data class ScanState(val busy: Boolean = false, val message: String = "هنوز 
     val reports: List<SearchReport> = emptyList(), val keys: Set<String>? = null)
 
 class JobberViewModel(app: Application) : AndroidViewModel(app) {
-    private val db = Room.databaseBuilder(app, JobDatabase::class.java, "jobber.db").build()
+    private val db = Room.databaseBuilder(app, JobDatabase::class.java, "jobber.db")
+        .addMigrations(MIGRATION_1_2).build()
     private val dao = db.dao()
     private val settings = SettingsStore(app)
     private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider())

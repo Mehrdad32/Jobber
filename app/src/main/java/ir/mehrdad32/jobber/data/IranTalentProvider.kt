@@ -52,6 +52,10 @@ class IranTalentProvider : JobProvider {
             "اندازه شرکت" to employer?.optJSONObject("company_size")?.title().orEmpty(),
             "صنعت" to employer?.optJSONObject("industry")?.title().orEmpty(),
             "نوع همکاری" to d.optJSONObject("employment_type")?.title().orEmpty(),
+            "سطح شغلی" to (d.optJSONArray("seniority") ?: d.optJSONArray("seniorities"))?.let { a ->
+                (0 until a.length()).mapNotNull { a.optJSONObject(it)?.title() }.filter { it.isNotBlank() }.joinToString("، ")
+            }.orEmpty(),
+            "جنسیت" to d.safe("gender"),
             "سابقه موردنیاز (سال)" to d.safe("minimum_experience"),
             "مهلت آگهی" to d.safe("expires_at"),
             "وضعیت آگهی" to d.optJSONObject("status")?.title().orEmpty()
@@ -85,7 +89,10 @@ internal fun parseIranTalent(root: JSONObject): JobPage {
             city = city, salaryMin = if (show) x.rialToMillions("salary_from") else null,
             salaryMax = if (show) x.rialToMillions("salary_to") else null,
             posted = x.safe("lived_at").take(10), expired = x.optBoolean("is_expired"),
-            url = "https://www.irantalent.com/job/$slug/$id", remote = x.safe("work_type") == "remote")
+            url = "https://www.irantalent.com/job/$slug/$id", remote = x.safe("work_type") == "remote",
+            workType = x.optJSONObject("employment_type")?.title().orEmpty().ifBlank {
+                when (x.safe("work_type")) { "remote" -> "دورکاری"; "hybrid" -> "ترکیبی"; "on_site" -> "حضوری"; else -> "" }
+            })
     }
     return JobPage(jobs, total)
 }

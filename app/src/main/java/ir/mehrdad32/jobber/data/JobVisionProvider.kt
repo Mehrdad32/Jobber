@@ -102,7 +102,8 @@ internal fun parseJobVision(text: String): JobPage {
             posted = activation?.string("date").orEmpty(),
             daysLeft = expiration?.opt("daysLeftUntil")?.toString()?.toIntOrNull(),
             expired = p.optBoolean("isExpired"), url = "https://jobvision.ir/jobs/$id",
-            remote = p.optJSONObject("properties")?.optBoolean("isRemote") == true)
+            remote = p.optJSONObject("properties")?.optBoolean("isRemote") == true,
+            workType = label(p.opt("workType")))
     }
     return JobPage(jobs, data.opt("jobPostCount")?.toString()?.toIntOrNull()?.takeIf { it >= 0 })
 }

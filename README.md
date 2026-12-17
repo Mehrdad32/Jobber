@@ -1,6 +1,6 @@
 # Jobber | جابر
 
-Android job radar and application tracker, v0.4.0. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v0.4.1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -28,3 +28,6 @@ Retain per-tab list scroll state when opening and closing job details. Radar sum
 
 ## v0.4.0
 Experimental Jobinja adapter reads public server-rendered HTML directly over HTTPS using Jsoup, with per-source diagnostics and a settings toggle. Salary is unknown on list cards when hidden by the source; detail screen displays advertised salary as provided. Manual English-to-Persian on-device translation uses Google Translate models through ML Kit (https://developers.google.com/ml-kit/language/translation and https://cloud.google.com/translate). First use may download a model, including over mobile data; local bounded translation cache and original-text toggle; sharing original text is a fallback. No automatic translation or model management UI yet. Machine translation may be inaccurate; original ad is authoritative. THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. Verify applicable Google branding assets before public release. No CI on push, no database changes. New dependencies and endpoints require local validation. Quera remains pending.
+
+## v0.4.1
+Compact job cards and details, display-only source filter, inline translation and ChatGPT handoff. User-triggered handoff copies original ad context and prompt to clipboard, attempts Android ACTION_SEND targeted to the official ChatGPT package, then app launch or web fallback. The destination app controls new-chat creation and sending; Jobber does not auto-submit. Adds workType to jobs with non-destructive Room migration 1→2. Old entries show unknown until refreshed. No new dependencies or automatic build. Verify migration on installed v0.4.0.

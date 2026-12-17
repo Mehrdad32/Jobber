@@ -7,7 +7,8 @@ data class Job(
     val source: String, val externalId: String, val title: String, val company: String,
     val city: String = "", val region: String = "", val salaryMin: Long? = null,
     val salaryMax: Long? = null, val posted: String = "", val daysLeft: Int? = null,
-    val expired: Boolean = false, val url: String, val remote: Boolean = false
+    val expired: Boolean = false, val url: String, val remote: Boolean = false,
+    val workType: String = ""
 ) {
     val key: String get() = "$source:$externalId"
 }

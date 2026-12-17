@@ -104,7 +104,8 @@ internal fun parseJobinja(doc: Document): JobPage {
             company = metaValue("construction", 0), city = city,
             region = parts.filter { it != city }.joinToString("، "),
             posted = posted, expired = expired, url = "https://jobinja.ir/companies/$companySlug/jobs/$token",
-            remote = location.contains("دورکاری") || metaValue("resume", 2).contains("دورکاری"))
+            remote = location.contains("دورکاری") || metaValue("resume", 2).contains("دورکاری"),
+            workType = meta.firstOrNull { it.selectFirst("i.c-icon--resume") != null }?.text().orEmpty())
     }
     require(cards.isEmpty() || jobs.size == cards.size) { "Jobinja listing markup changed" }
     require(jobs.isNotEmpty() || total == 0) { "Jobinja returned no recognizable listing (count=${total ?: "unknown"})" }

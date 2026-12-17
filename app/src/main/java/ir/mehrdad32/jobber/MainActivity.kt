@@ -1,6 +1,10 @@
 package ir.mehrdad32.jobber
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -31,8 +35,26 @@ class MainActivity : ComponentActivity() {
                 share = { text ->
                     val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                     context.startActivity(Intent.createChooser(intent, "معرفی فرصت شغلی"))
-                })
+                }, askChatGPT = { text -> openChatGPT(context, text) })
         }
+    }
+    private fun openChatGPT(context: Context, text: String) {
+        val pkg = "com.openai.chatgpt"
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Jobber · هوشی", text))
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .setPackage(pkg).putExtra(Intent.EXTRA_TEXT, text)
+        if (runCatching { context.startActivity(send) }.isSuccess) {
+            Toast.makeText(context, "متن آگهی کپی شد؛ در صورت نیاز آن را در چت جدید جای‌گذاری کن.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null && runCatching { context.startActivity(launch) }.isSuccess) {
+            Toast.makeText(context, "متن کپی شد؛ در چت جدید جای‌گذاری کن.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(context, "متن کپی شد؛ در ChatGPT جای‌گذاری کن.", Toast.LENGTH_LONG).show()
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/"))) }
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

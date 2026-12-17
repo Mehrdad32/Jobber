@@ -2,6 +2,9 @@ package ir.mehrdad32.jobber.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.res.painterResource
+import ir.mehrdad32.jobber.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import ir.mehrdad32.jobber.JobberViewModel
 import ir.mehrdad32.jobber.data.*
 import ir.mehrdad32.jobber.domain.*
@@ -37,7 +41,7 @@ private fun stage(value: String) = ApplicationStage.entries.firstOrNull { it.nam
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Unit,
-              open: (String) -> Unit, share: (String) -> Unit) {
+              open: (String) -> Unit, share: (String) -> Unit, askChatGPT: (String) -> Unit) {
     val jobs by vm.jobs.collectAsStateWithLifecycle()
     val applications by vm.applications.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
@@ -55,6 +59,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var companyFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var dashboardExpanded by rememberSaveable { mutableStateOf(false) }
+    var sourceFilter by rememberSaveable { mutableStateOf("all") }
+    val scope = rememberCoroutineScope()
     // Keep these states outside the detail/list branch; each tab retains its own viewport.
     val radarListState = rememberLazyListState()
     val applicationsListState = rememberLazyListState()
@@ -82,7 +88,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
         1 -> jobs.filter { it.key in appMap }.sortedByDescending { appMap[it.key]?.updatedAt }
         2 -> stored
         else -> jobs.filter { companyFilter != null && it.company == companyFilter }
-    }.filter { query.isBlank() || normalize((it.title + " " + it.company + " " + it.region).asciiDigits()).contains(normalize(query.asciiDigits())) }
+    }.filter { tab != 0 || sourceFilter == "all" || it.source == sourceFilter }
+        .filter { query.isBlank() || normalize((it.title + " " + it.company + " " + it.region).asciiDigits()).contains(normalize(query.asciiDigits())) }
 
     JobberTheme {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -90,7 +97,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 val row = detailRow
                 DetailScreen(row, appMap[row.key], detail, config.jalali, translation,
                     translate = { vm.translate(row) },
-                    shareText = { text -> share(text) },
+                    shareText = { text -> share(text) }, askChatGPT = askChatGPT,
                     back = { detailKey = null }, reload = { vm.loadDetails(row) },
                     bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
                     open = { open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
@@ -130,7 +137,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 } }
             ) { inset ->
                 LazyColumn(Modifier.fillMaxSize().padding(inset), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (tab == 0) item(key = "header:radar") {
                         RadarPanel(radar.size, applications.size, stored.size, scan, config, jobs.isNotEmpty(),
                             expanded = dashboardExpanded, onToggle = { dashboardExpanded = !dashboardExpanded },
@@ -152,6 +159,18 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             visualTransformation = PersianDigitTransformation, singleLine = true, placeholder = { JobText("جست‌وجو در نتایج") },
                             shape = RoundedCornerShape(16.dp), leadingIcon = { Icon(Icons.Default.Search, null) },
                             trailingIcon = if (query.isNotBlank()) { { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") } } } else null)
+                    }
+                    if (tab == 0) item(key = "header:sources") {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("all" to "همه", "jobvision" to "جاب‌ویژن", "jobinja" to "جابینجا", "irantalent" to "ایران‌تلنت").forEach { (id, label) ->
+                                val count = if (id == "all") radar.size else radar.count { it.source == id }
+                                FilterChip(selected = sourceFilter == id, onClick = {
+                                    sourceFilter = id
+                                    scope.launch { radarListState.scrollToItem(0) }
+                                }, label = { JobText("$label · $count") })
+                            }
+                        }
                     }
                     if (tab == 3 && companyFilter == null) {
                         val companies = jobs.filter { it.company.isNotBlank() }.groupBy { it.company }.toSortedMap()
@@ -175,8 +194,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     } else {
                         if (tab == 3) item(key = "header:company") { TextButton(onClick = { companyFilter = null }) { JobText("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
                         items(displayed, key = { it.key }) { job ->
-                            JobCard(job, appMap[job.key], config.jalali, { detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
-                                { selected = job.key }, { open(job.url) },
+                            JobCard(job, appMap[job.key], { detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
+                                { selected = job.key },
                                 { share("${job.title}\n${job.company}\n${job.url}") })
                         }
                         if (displayed.isEmpty()) item { Empty(if (tab == 0) "نتیجه‌ای برای نمایش نیست؛ وضعیت پایش را بررسی کنید." else "هنوز موردی ثبت نشده است.") }
@@ -312,54 +331,49 @@ internal fun salaryLabel(job: JobRow): String = when {
     job.salaryMax != null -> "تا ${job.salaryMax} میلیون تومان"
     else -> "حقوق نامشخص"
 }
-@Composable private fun JobCard(job: JobRow, application: ApplicationRow?, jalali: Boolean, details: () -> Unit, bookmark: () -> Unit,
-    review: () -> Unit, select: () -> Unit, open: () -> Unit, share: () -> Unit) {
+internal fun workLabel(job: JobRow): String =
+    listOf(job.workType, "دورکاری".takeIf { job.remote && !job.workType.contains("دورکاری") }.orEmpty())
+        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "نوع همکاری نامشخص" }
+
+@Composable private fun JobCard(job: JobRow, application: ApplicationRow?, details: () -> Unit, bookmark: () -> Unit,
+    review: () -> Unit, select: () -> Unit, share: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Card(onClick = details, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+    Card(onClick = details, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = BorderStroke(1.dp, c.outlineVariant)) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CompanyMark(job.company)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    JobText(job.company.ifBlank { "کارفرما نامشخص" }, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    JobText(sourceLabel(job.source), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                }
-                IconButton(onClick = bookmark) {
-                    Icon(if (job.bookmarked) Icons.Default.Star else Icons.Default.FavoriteBorder,
-                        if (job.bookmarked) "حذف ذخیره" else "ذخیره",
-                        tint = if (job.bookmarked) c.primary else c.onSurfaceVariant)
-                }
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                JobText(job.company.ifBlank { "کارفرما نامشخص" }, Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                JobText(sourceLabel(job.source), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
             JobText(job.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            JobText(listOf(job.city, job.region).filter(String::isNotBlank).joinToString("، ").ifBlank { "محل نامشخص" },
-                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                JobText(salaryLabel(job), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f),
-                    color = if (job.salaryMin != null || job.salaryMax != null) c.primary else c.onSurfaceVariant)
-                if (job.remote) MetaChip("دورکاری", true)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (job.posted.isNotBlank()) MetaChip(JobDates.posted(job.posted, jalali))
-                if (job.expired) MetaChip("منقضی")
-                if (job.reviewed) MetaChip("دیده‌شده")
-            }
-            application?.let { ApplicationChip(it.stage) }
-            HorizontalDivider(color = c.outlineVariant)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                TextButton(onClick = details, contentPadding = PaddingValues(horizontal = 6.dp)) { JobText("جزئیات") }
-                TextButton(onClick = open, enabled = job.url.isNotBlank(), contentPadding = PaddingValues(horizontal = 6.dp)) { JobText("آگهی") }
-                FilledTonalButton(onClick = select, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    JobText(if (application == null) "ثبت درخواست" else "پیگیری", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            JobText(listOf(listOf(job.city, job.region).filter(String::isNotBlank).joinToString("، ").ifBlank { "محل نامشخص" },
+                workLabel(job)).joinToString(" · "), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    JobText(salaryLabel(job), style = MaterialTheme.typography.labelMedium,
+                        color = if (job.salaryMin != null || job.salaryMax != null) c.primary else c.onSurfaceVariant)
+                    application?.let { ApplicationChip(it.stage) }
+                    if (job.expired) MetaChip("منقضی")
                 }
-                IconButton(onClick = review, modifier = Modifier.size(44.dp)) {
-                    Icon(if (job.reviewed) Icons.Default.CheckCircle else Icons.Default.Check, "تغییر وضعیت دیده‌شده",
-                        tint = if (job.reviewed) c.primary else c.onSurfaceVariant)
+                IconButton(onClick = bookmark, modifier = Modifier.size(44.dp)) {
+                    Icon(if (job.bookmarked) Icons.Default.Star else Icons.Default.FavoriteBorder,
+                        if (job.bookmarked) "حذف ذخیره" else "ذخیره", tint = if (job.bookmarked) c.primary else c.onSurfaceVariant,
+                        modifier = Modifier.size(21.dp))
                 }
                 IconButton(onClick = share, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Share, "اشتراک‌گذاری", tint = c.onSurfaceVariant)
+                    Icon(Icons.Default.Share, "اشتراک‌گذاری", modifier = Modifier.size(21.dp), tint = c.onSurfaceVariant)
+                }
+                IconButton(onClick = review, modifier = Modifier.size(44.dp)) {
+                    Icon(painterResource(if (job.reviewed) R.drawable.ic_eye_off else R.drawable.ic_eye),
+                        if (job.reviewed) "بازگرداندن به دیده‌نشده‌ها" else "علامت‌گذاری دیده‌شده",
+                        modifier = Modifier.size(21.dp), tint = if (job.reviewed) c.primary else c.onSurfaceVariant)
+                }
+                IconButton(onClick = select, modifier = Modifier.size(44.dp)) {
+                    Icon(painterResource(R.drawable.ic_application), if (application == null) "ثبت درخواست" else "پیگیری درخواست",
+                        modifier = Modifier.size(21.dp), tint = if (application != null) c.primary else c.onSurfaceVariant)
                 }
             }
         }
