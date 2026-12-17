@@ -61,7 +61,7 @@ internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
         if (showMapping) {
             if (estimate != null) JobText("مرجع: ${estimate.place.name}${if (estimate.manual) " (دستی)" else ""}",
                 Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            else JobText("اصلاح محله", Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.primary)
+            else if (hasRegion) JobText("اصلاح محله", Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.primary)
         }
     }
 }

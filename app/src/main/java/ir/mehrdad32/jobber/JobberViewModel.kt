@@ -78,6 +78,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     val applications = dao.applications().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val events = dao.events().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val config = settings.config.stateIn(viewModelScope, SharingStarted.Eagerly, SearchConfig())
+    val radarView = settings.radarView.stateIn(viewModelScope, SharingStarted.Eagerly, RadarViewOptions())
     private val radarStore = RadarSnapshotStore(app)
     private val _scan = MutableStateFlow(ScanState(snapshot = radarStore.load()))
     val scan = _scan.asStateFlow()
@@ -93,6 +94,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun save(c: SearchConfig) = write { settings.save(c) }
+    fun saveRadarView(value: RadarViewOptions) = write { settings.saveRadarView(value) }
     fun bookmark(row: JobRow) = write { dao.bookmark(row.key, !row.bookmarked) }
     fun review(row: JobRow) = write { dao.review(row.key, !row.reviewed) }
     fun detailOpened(row: JobRow) = write { dao.detailOpened(row.key) }

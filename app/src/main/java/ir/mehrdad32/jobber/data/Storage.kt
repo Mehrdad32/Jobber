@@ -111,6 +111,37 @@ class SettingsStore(private val context: Context) {
     private val salaryHigh = longPreferencesKey("salary_high")
     private val companySmall = intPreferencesKey("company_small")
     private val companyMedium = intPreferencesKey("company_medium")
+    private val radarOrder = stringPreferencesKey("radar_view_order")
+    private val radarNewOnly = booleanPreferencesKey("radar_view_new_only")
+    private val radarUnopened = booleanPreferencesKey("radar_view_unopened")
+    private val radarNotApplied = booleanPreferencesKey("radar_view_not_applied")
+    private val radarMaxDistance = doublePreferencesKey("radar_view_max_distance")
+    private val radarUnknownDistance = booleanPreferencesKey("radar_view_unknown_distance")
+
+    val radarView = context.settingsStore.data.map { p ->
+        RadarViewOptions(
+            order = RadarOrder.entries.firstOrNull { it.name == p[radarOrder] } ?: RadarOrder.DEFAULT,
+            newOnly = p[radarNewOnly] ?: false,
+            unopenedOnly = p[radarUnopened] ?: false,
+            notAppliedOnly = p[radarNotApplied] ?: false,
+            maxDistanceKm = p[radarMaxDistance]?.takeIf { it.isFinite() && it in 0.1..200.0 },
+            includeUnknownDistance = p[radarUnknownDistance] ?: true
+        )
+    }
+
+    suspend fun saveRadarView(value: RadarViewOptions) {
+        context.settingsStore.edit { p ->
+            p[radarOrder] = value.order.name
+            p[radarNewOnly] = value.newOnly
+            p[radarUnopened] = value.unopenedOnly
+            p[radarNotApplied] = value.notAppliedOnly
+            p[radarUnknownDistance] = value.includeUnknownDistance
+            val cap = value.maxDistanceKm
+            if (cap != null && cap.isFinite() && cap in 0.1..200.0) p[radarMaxDistance] = cap
+            else p.remove(radarMaxDistance)
+        }
+    }
+
     val config = context.settingsStore.data.map { p ->
         SearchConfig(p[terms] ?: SearchConfig.DEFAULT_TERMS, p[exclude] ?: "", p[city] ?: "tehran",
             p[minimum] ?: 150, p[pages] ?: 2, p[hideSeen] ?: true, p[jalali] ?: true,

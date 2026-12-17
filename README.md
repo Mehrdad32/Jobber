@@ -52,3 +52,6 @@ Track first discovery, pending-new indicator, explicit detail opens and external
 
 ## v0.5.6
 Use a neutral, reusable AI job-analysis prompt and generic accessibility and clipboard labels. No changes to AI handoff behavior, database schema or dependencies. Manual CI only.
+
+## v0.6.0
+Add persisted local radar view options: default order, nearest estimated distance, new-first, latest discovery, highest disclosed salary (maximum or minimum fallback); filters for new, unopened/unreviewed, no recorded application, maximum estimated distance and optional inclusion of unknown distances. Unknown distances sort last, distance limit is suspended if home is not configured. Source counts reflect display filters, provider queries are unchanged. Hide the explicit correction label for missing neighborhood in details; location tap still permits manual mapping. No new dependencies, Room migration or automatic build. Tests use synthetic records.

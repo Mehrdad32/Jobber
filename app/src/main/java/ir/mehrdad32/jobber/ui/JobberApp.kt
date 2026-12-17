@@ -46,6 +46,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val applications by vm.applications.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
+    val radarView by vm.radarView.collectAsStateWithLifecycle()
     val scan by vm.scan.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val detail by vm.detail.collectAsStateWithLifecycle()
@@ -66,6 +67,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var radarViewOpen by rememberSaveable { mutableStateOf(false) }
     var dashboardExpanded by rememberSaveable { mutableStateOf(false) }
     var sourceFilter by rememberSaveable { mutableStateOf("all") }
     val scope = rememberCoroutineScope()
@@ -90,9 +92,12 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     BackHandler(detailKey != null) { detailKey = null }
     val radar = jobs.filter { it.source != "manual" && scan.snapshot.includes(it.source, it.key) &&
         (!config.hideSeen || !it.reviewed) && JobFilter.matches(it.job(), config) }
+    val visibleRadar = remember(radar, radarView, appMap.keys, geo, resolver) {
+        radar.applyRadarView(radarView, appMap.keys, geo.home != null) { resolver.resolve(it.job())?.km }
+    }
     val stored = jobs.filter { it.bookmarked }
     val displayed = when (tab) {
-        0 -> radar
+        0 -> visibleRadar
         1 -> jobs.filter { it.key in appMap }.sortedByDescending { appMap[it.key]?.updatedAt }
         2 -> stored
         else -> jobs.filter { companyFilter != null && it.company == companyFilter }
@@ -130,6 +135,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "منو") }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                if (tab == 0) DropdownMenuItem(text = { JobText(if (radarView.active()) "مرتب‌سازی و فیلتر (فعال)" else "مرتب‌سازی و فیلتر رادار") },
+                                    leadingIcon = { Icon(Icons.Default.List, null) }, onClick = { menuOpen = false; radarViewOpen = true })
                                 DropdownMenuItem(text = { JobText("افزودن دستی") }, onClick = { menuOpen = false; manual = true })
                                 DropdownMenuItem(text = { JobText("وضعیت منابع") }, onClick = { menuOpen = false; diagnostics = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, onClick = { menuOpen = false; settings = true })
@@ -165,6 +172,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                             JobText(when (tab) { 0 -> "فرصت‌های شغلی"; 1 -> "درخواست‌های من"; 2 -> "ذخیره‌شده‌ها"; else -> companyFilter ?: "شرکت‌ها" },
                                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            if (tab == 0 && radarView.active()) JobText("فیلتر", Modifier.clickable { radarViewOpen = true }.padding(horizontal = 8.dp),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             if (tab != 3 || companyFilter != null) JobText("${displayed.size} مورد", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -179,7 +188,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("all" to "همه", "jobvision" to "جاب‌ویژن", "jobinja" to "جابینجا", "irantalent" to "ایران‌تلنت").forEach { (id, label) ->
-                                val count = if (id == "all") radar.size else radar.count { it.source == id }
+                                val count = if (id == "all") visibleRadar.size else visibleRadar.count { it.source == id }
                                 FilterChip(selected = sourceFilter == id, onClick = {
                                     sourceFilter = id
                                     scope.launch { radarListState.scrollToItem(0) }
@@ -218,6 +227,10 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         if (displayed.isEmpty()) item { Empty(if (tab == 0) "نتیجه‌ای برای نمایش نیست؛ وضعیت پایش را بررسی کنید." else "هنوز موردی ثبت نشده است.") }
                     }
                 }
+            }
+            if (radarViewOpen) RadarViewDialog(radarView, geo.home != null, close = { radarViewOpen = false }) { value ->
+                vm.saveRadarView(value); radarViewOpen = false
+                scope.launch { radarListState.scrollToItem(0) }
             }
             if (searchOpen) {
                 var draft by remember { mutableStateOf(query) }
