@@ -24,21 +24,22 @@ class JobinjaProvider : JobProvider {
     private fun get(initial: HttpUrl): Document {
         var url = initial
         repeat(4) {
-            require(url.scheme == "https" && url.host == "jobinja.ir") { "Unexpected Jobinja redirect" }
+            require(url.scheme == "https" && url.host in setOf("jobinja.ir", "www.jobinja.ir")) { "Jobinja redirect refused: ${url.host}" }
             val request = Request.Builder().url(url)
-                .header("Accept", "text/html,application/xhtml+xml")
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                .header("User-Agent", "Jobber/0.5.2 (Android; public job listings)")
                 .header("Accept-Language", "fa-IR,fa;q=0.9,en;q=0.8")
                 .header("Referer", "https://jobinja.ir/").build()
             var redirect: HttpUrl? = null
             client.newCall(request).execute().use { res ->
-                if (res.code in listOf(301, 302, 307, 308)) {
+                if (res.code in listOf(301, 302, 303, 307, 308)) {
                     redirect = res.header("Location")?.let { url.resolve(it) } ?: error("Missing redirect")
                 } else {
-                    if (!res.isSuccessful) throw IOException("Jobinja HTTP ${res.code}")
+                    if (!res.isSuccessful) throw IOException("Jobinja HTTP ${res.code} · ${url.encodedPath.take(100)}")
                     val body = res.body ?: error("Empty Jobinja response")
                     val source = body.source()
                     if (source.request(5_000_001L)) error("Jobinja response too large")
-                    return Jsoup.parse(source.readUtf8(), url.toString())
+                    return Jsoup.parse(source.readString(body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8), url.toString())
                 }
             }
             url = redirect ?: error("Invalid Jobinja response")
@@ -77,37 +78,46 @@ class JobinjaProvider : JobProvider {
     }
 }
 
-private val jobPath = Regex("/companies/([A-Za-z0-9][A-Za-z0-9_.-]*)/jobs/([A-Za-z0-9]{3,12})(?:/|$|[?#])")
+private val jobPath = Regex("/companies/([A-Za-z0-9][A-Za-z0-9_.-]*)/jobs/([A-Za-z0-9]{3,12})(?![A-Za-z0-9])")
 
 internal fun parseJobinja(doc: Document): JobPage {
     val countText = doc.selectFirst(".c-jobSearchState__numberOfResultsEcho")?.text()?.asciiDigits().orEmpty()
     val total = Regex("[0-9][0-9,٬]*").find(countText)?.value
         ?.replace(",", "")?.replace("٬", "")?.toIntOrNull()
-    val cards = doc.select("li.c-jobListView__item")
+    val cards = doc.select("li.c-jobListView__item, div.c-jobListView__item")
+    var skipped = 0
     val jobs = cards.mapNotNull { card ->
-        val link = card.selectFirst("a.c-jobListView__titleLink") ?: return@mapNotNull null
-        val match = jobPath.find(link.attr("href")) ?: return@mapNotNull null
+        val link = card.selectFirst("a.c-jobListView__titleLink[href]")
+            ?: card.select("a[href]").firstOrNull { jobPath.containsMatchIn(it.attr("href")) && it.text().isNotBlank() }
+        if (link == null) { skipped++; return@mapNotNull null }
+        val match = jobPath.find(link.attr("href"))
+        if (match == null || link.text().isBlank()) { skipped++; return@mapNotNull null }
         val companySlug = match.groupValues[1]
         val token = match.groupValues[2]
         val meta = card.select(".c-jobListView__metaItem")
         fun metaValue(icon: String, fallback: Int): String =
-            (meta.firstOrNull { it.selectFirst("i.c-icon--$icon") != null } ?: meta.getOrNull(fallback))
-                ?.text().orEmpty()
+            (meta.firstOrNull { it.selectFirst(".c-icon--$icon") != null } ?: meta.getOrNull(fallback))
+                ?.text().orEmpty().replace("(برای مشاهده حقوق وارد شوید)", "").replace("برای مشاهده حقوق وارد شوید", "").trim()
         val location = metaValue("place", 1)
-        val parts = location.split("،", ",").map(String::trim).filter(String::isNotBlank)
-        val city = parts.firstOrNull { normalize(it) in setOf("تهران", "tehran") } ?: parts.firstOrNull().orEmpty()
+        val parts = location.split("،", ",", " - ", " – ", " | ").map(String::trim).filter(String::isNotBlank)
+        fun tehran(s: String) = normalize(s) in setOf("تهران", "tehran", "شهر تهران", "استان تهران")
+        val city = if (parts.any(::tehran)) "تهران" else parts.firstOrNull().orEmpty()
+        val region = parts.filterNot { normalize(it) == normalize(city) || tehran(it) || normalize(it) in setOf("دورکاری", "remote", "تمام وقت", "پاره وقت") }.distinct().joinToString("، ")
         val title = link.text()
         val posted = card.selectFirst(".c-jobListView__passedDays")?.text().orEmpty().trim('(', ')', ' ')
         val expired = title.contains("منقضی شده") || posted.contains("منقضی شده")
         Job(source = "jobinja", externalId = "$companySlug/$token",
             title = title.removeSuffix("(منقضی شده)").removePrefix("استخدام ").trim(),
             company = metaValue("construction", 0), city = city,
-            region = parts.filter { it != city }.joinToString("، "),
+            region = region,
             posted = posted, expired = expired, url = "https://jobinja.ir/companies/$companySlug/jobs/$token",
             remote = location.contains("دورکاری") || metaValue("resume", 2).contains("دورکاری"),
-            workType = meta.firstOrNull { it.selectFirst("i.c-icon--resume") != null }?.text().orEmpty())
+            workType = metaValue("resume", 2))
     }
-    require(cards.isEmpty() || jobs.size == cards.size) { "Jobinja listing markup changed" }
-    require(jobs.isNotEmpty() || total == 0) { "Jobinja returned no recognizable listing (count=${total ?: "unknown"})" }
-    return JobPage(jobs, total)
+    val emptyMarker = doc.selectFirst(".c-jobSearchState__numberOfResultsEcho") != null && total == 0
+    require(jobs.isNotEmpty() || (cards.isEmpty() && emptyMarker)) {
+        "Jobinja: no readable listing; cards=${cards.size}, count=${total ?: "unknown"}, title=${doc.title().take(80)}"
+    }
+    val warning = if (skipped > 0) "Jobinja: $skipped unreadable cards of ${cards.size}" else null
+    return JobPage(jobs.distinctBy { it.key }, total, warning)
 }

@@ -20,10 +20,12 @@ class SearchEngine(private val provider: JobProvider) {
             var total: Int? = null
             var error: String? = null
             var completed = false
+            val warnings = linkedSetOf<String>()
             try {
                 for (page in 1..config.pages.coerceIn(1, 5)) {
                     val response = provider.search(term, config.city, page, provider.pageSize)
                     total = response.total
+                    response.warning?.let { warnings.add(it) }
                     fetched += response.jobs.size
                     response.jobs.filter { JobFilter.matches(it, config) }.forEach { results[it.key] = it }
                     if (total?.let { fetched >= it } == true || (total == null && response.jobs.size < provider.pageSize)) {
@@ -37,7 +39,8 @@ class SearchEngine(private val provider: JobProvider) {
             catch (e: Exception) {
                 error = (e.message ?: e.javaClass.simpleName).take(200)
             }
-            reports += SearchReport(term, fetched, total, error, !completed || error != null, provider.source)
+            val reportError = (listOfNotNull(error) + warnings).joinToString(" · ").take(300).ifBlank { null }
+            reports += SearchReport(term, fetched, total, reportError, !completed || reportError != null, provider.source)
             if (error?.contains("HTTP 429") == true || error?.contains("HTTP 403") == true) {
                 terms.drop(i + 1).forEach { reports += SearchReport(it, 0, null, "Skipped after upstream block", true, provider.source) }
                 break

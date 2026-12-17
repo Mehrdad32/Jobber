@@ -36,6 +36,14 @@ class GeoLiteTest {
         assertNull(resolver.resolve(job("سید خندان", city = "کرج")))
         assertNotEquals(geoMappingKey(job("", "1")), geoMappingKey(job("", "2")))
     }
+    @Test fun companyMappingOnlyForSameCompanyAndMissingRegion() {
+        val a = job("", "sample/abcd", source = "jobinja")
+        val k = geoCompanyKey(a)!!
+        val resolver = GeoResolver(GeoState(listOf(target), home, mapOf(k to GeoAlias("Sample", target.id))))
+        assertEquals(target.id, resolver.resolve(job("", "sample/efgh", source = "jobinja"))?.place?.id)
+        assertNull(resolver.resolve(job("", "another/abcd", source = "jobinja")))
+        assertNull(geoCompanyKey(job("ونک", "sample/abcd", source = "jobinja")))
+    }
     @Test fun noHomeNoDistance() {
         val r = GeoResolver(GeoState(listOf(target))).resolve(job("سید خندان"))
         assertEquals(target.id, r?.place?.id)

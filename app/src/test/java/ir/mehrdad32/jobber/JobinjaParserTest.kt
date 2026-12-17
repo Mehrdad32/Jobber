@@ -20,6 +20,17 @@ class JobinjaParserTest {
     @Test(expected = IllegalArgumentException::class) fun blockedPageIsNotZero() {
         parseJobinja(Jsoup.parse("<html>Access denied</html>"))
     }
+    @Test fun partialCardsKeepValidResults() {
+        val page = parseJobinja(Jsoup.parse("""<span class="c-jobSearchState__numberOfResultsEcho">۲</span>
+            <li class="c-jobListView__item"><a class="c-jobListView__titleLink" href="/companies/sample/jobs/abcd">CTO</a>
+            <span class="c-jobListView__metaItem">Sample</span><span class="c-jobListView__metaItem">تهران، تهران</span>
+            <span class="c-jobListView__metaItem">تمام وقت (برای مشاهده حقوق وارد شوید)</span></li>
+            <li class="c-jobListView__item">broken</li>"""))
+        assertEquals(1, page.jobs.size)
+        assertNotNull(page.warning)
+        assertEquals("", page.jobs.single().region)
+        assertEquals("تمام وقت", page.jobs.single().workType)
+    }
     @Test fun detectsEnglishAndPersian() {
         assertTrue(needsEnglishTranslation("Engineering Manager"))
         assertFalse(needsEnglishTranslation("مدیر توسعه نرم‌افزار"))

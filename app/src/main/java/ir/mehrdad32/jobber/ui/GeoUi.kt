@@ -23,7 +23,8 @@ import ir.mehrdad32.jobber.data.JobRow
 import java.util.Locale
 import java.util.UUID
 
-internal data class GeoPickRequest(val key: String, val label: String, val home: Boolean = false)
+internal data class GeoPickRequest(val key: String, val label: String, val home: Boolean = false,
+    val companyKey: String? = null, val companyLabel: String = "")
 
 private fun number(n: Double) = String.format(Locale.ROOT, "%.1f", n)
 private fun decimal(s: String) = s.asciiDigits().replace('٫', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() }
@@ -43,7 +44,7 @@ private fun bandColor(km: Double, geo: GeoState): Color {
 internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
     onMap: () -> Unit, suffix: String = "", showMapping: Boolean = false) {
     val c = MaterialTheme.colorScheme
-    val loc = listOf(job.city, job.region).filter(String::isNotBlank).distinct().joinToString("، ").ifBlank { "محل نامشخص" }
+    val loc = listOf(job.city, job.region.ifBlank { estimate?.place?.name.orEmpty() }).filter(String::isNotBlank).distinct().joinToString("، ").ifBlank { "محل نامشخص" }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         JobText(loc, Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -51,7 +52,7 @@ internal fun GeoLocationLine(job: JobRow, estimate: GeoEstimate?, geo: GeoState,
         if (km != null) {
             JobText("(≈ ${number(km)} کیلومتر)", Modifier.clickable(onClick = onMap),
                 style = MaterialTheme.typography.labelMedium, color = bandColor(km, geo))
-        } else if (geo.home != null) {
+        } else if (estimate == null) {
             JobText("(تعیین محله)", Modifier.clickable(onClick = onMap), style = MaterialTheme.typography.labelSmall, color = c.primary)
         }
         if (suffix.isNotBlank()) JobText("· $suffix", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -127,9 +128,10 @@ private fun DecimalField(value: String, onChange: (String) -> Unit, label: Strin
 }
 
 @Composable
-internal fun GeoPickerDialog(request: GeoPickRequest, geo: GeoState, close: () -> Unit, choose: (GeoPlace) -> Unit,
+internal fun GeoPickerDialog(request: GeoPickRequest, geo: GeoState, close: () -> Unit, choose: (GeoPlace, Boolean) -> Unit,
     remove: (() -> Unit)? = null) {
     var query by remember(request) { mutableStateOf("") }
+    var reuseCompany by remember(request) { mutableStateOf(request.companyKey?.let { geo.aliases.containsKey(it) } == true && !geo.aliases.containsKey(request.key)) }
     var custom by remember(request) { mutableStateOf(false) }
     var name by remember(request) { mutableStateOf(if (request.home) "منزل" else "") }
     var lat by remember(request) { mutableStateOf("") }
@@ -145,7 +147,14 @@ internal fun GeoPickerDialog(request: GeoPickRequest, geo: GeoState, close: () -
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!request.home) JobText(if (request.key.startsWith("region:")) "این نگاشت برای همه آگهی‌های تهران با همین نام محله استفاده می‌شود."
-                    else "چون محله مشخص نیست، این نگاشت فقط برای همین آگهی اعمال می‌شود.", style = MaterialTheme.typography.bodySmall)
+                    else if (request.key.startsWith("company:")) "این نگاشت برای آگهی‌های بدون محله همین شرکت در جابینجا استفاده می‌شود."
+                    else "محله در منبع مشخص نیست؛ موقعیت را دستی انتخاب کن.", style = MaterialTheme.typography.bodySmall)
+                if (request.companyKey != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(reuseCompany, { reuseCompany = it })
+                        JobText("برای آگهی‌های بدون محله همین شرکت هم استفاده شود", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 if (custom) {
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { JobText("نام موقعیت") })
                     DecimalField(lat, { lat = it }, "عرض جغرافیایی")
@@ -155,7 +164,7 @@ internal fun GeoPickerDialog(request: GeoPickRequest, geo: GeoState, close: () -
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { JobText("جست‌وجوی محله یا میدان") })
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 290.dp)) {
                         items(results, key = { it.id }) { place ->
-                            Column(Modifier.fillMaxWidth().clickable { choose(place) }.padding(vertical = 9.dp)) {
+                            Column(Modifier.fillMaxWidth().clickable { choose(place, reuseCompany) }.padding(vertical = 9.dp)) {
                                 JobText(place.name, style = MaterialTheme.typography.titleSmall)
                                 JobText(place.kind.ifBlank { "موقعیت دستی" }, style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -170,7 +179,7 @@ internal fun GeoPickerDialog(request: GeoPickRequest, geo: GeoState, close: () -
         confirmButton = {
             if (custom) TextButton(enabled = valid, onClick = {
                 if (latitude != null && longitude != null)
-                    choose(GeoPlace("custom:" + UUID.randomUUID(), name.trim(), latitude, longitude, "موقعیت دستی"))
+                    choose(GeoPlace("custom:" + UUID.randomUUID(), name.trim(), latitude, longitude, "موقعیت دستی"), reuseCompany)
             }) { JobText("ثبت مختصات") }
             else TextButton(onClick = { custom = true }) { JobText("مختصات دستی") }
         },

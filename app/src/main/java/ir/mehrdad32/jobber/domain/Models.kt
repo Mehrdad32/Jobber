@@ -38,7 +38,7 @@ data class SearchConfig(
     }
 }
 
-data class JobPage(val jobs: List<Job>, val total: Int?)
+data class JobPage(val jobs: List<Job>, val total: Int?, val warning: String? = null)
 interface JobProvider {
     val source: String
     val pageSize: Int get() = 30

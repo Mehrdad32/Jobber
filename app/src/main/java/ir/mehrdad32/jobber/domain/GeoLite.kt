@@ -27,6 +27,12 @@ internal fun geoMappingKey(job: Job): String =
     if (isTehran(job.city) && meaningfulRegion(job.region)) "region:tehran:" + geoKey(job.region)
     else "job:" + job.key
 
+internal fun geoCompanyKey(job: Job): String? {
+    if (job.source != "jobinja" || !isTehran(job.city) || meaningfulRegion(job.region)) return null
+    val slug = job.externalId.substringBefore('/', "")
+    return slug.takeIf { it.isNotBlank() }?.let { "company:jobinja:tehran:$it" }
+}
+
 internal fun geoMappingLabel(job: Job): String =
     if (isTehran(job.city) && meaningfulRegion(job.region)) job.region
     else listOf(job.company, job.title).filter(String::isNotBlank).joinToString(" · ")
@@ -91,7 +97,7 @@ internal class GeoResolver(private val state: GeoState) {
     fun resolve(job: Job): GeoEstimate? {
         val key = geoMappingKey(job)
         if (cache.containsKey(key)) return cache[key]
-        val alias = state.aliases[key]?.let { byId[it.targetId] }
+        val alias = (state.aliases[key] ?: geoCompanyKey(job)?.let { state.aliases[it] })?.let { byId[it.targetId] }
         val point = alias ?: auto(job)
         val result = point?.let {
             GeoEstimate(it, state.home?.let { home -> straightKm(home, it) * state.factor }, alias != null)

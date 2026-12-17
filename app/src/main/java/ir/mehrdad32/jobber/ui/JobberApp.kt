@@ -54,7 +54,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val resolver = remember(geo) { GeoResolver(geo) }
     var geoSettings by rememberSaveable { mutableStateOf(false) }
     var geoPick by remember { mutableStateOf<GeoPickRequest?>(null) }
-    fun mapJob(row: JobRow) { geoPick = GeoPickRequest(geoMappingKey(row.job()), geoMappingLabel(row.job())) }
+    fun mapJob(row: JobRow) { geoPick = GeoPickRequest(geoMappingKey(row.job()), geoMappingLabel(row.job()),
+        companyKey = geoCompanyKey(row.job()), companyLabel = row.company) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
@@ -63,6 +64,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
     var companyFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var dashboardExpanded by rememberSaveable { mutableStateOf(false) }
     var sourceFilter by rememberSaveable { mutableStateOf("all") }
     val scope = rememberCoroutineScope()
@@ -122,9 +125,16 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } }, actions = {
-                        IconButton(onClick = { manual = true }) { Icon(Icons.Default.Add, "افزودن دستی") }
-                        IconButton(onClick = { diagnostics = true }) { Icon(Icons.Default.Info, "وضعیت منابع") }
-                        IconButton(onClick = { settings = true }) { Icon(Icons.Default.Settings, "تنظیمات") }
+                        IconButton(onClick = { searchOpen = true }) { Icon(Icons.Default.Search, "جست‌وجو در نتایج",
+                            tint = if (query.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "منو") }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(text = { JobText("افزودن دستی") }, onClick = { menuOpen = false; manual = true })
+                                DropdownMenuItem(text = { JobText("وضعیت منابع") }, onClick = { menuOpen = false; diagnostics = true })
+                                DropdownMenuItem(text = { JobText("تنظیمات") }, onClick = { menuOpen = false; settings = true })
+                            }
+                        }
                     }) },
                 bottomBar = { NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     val labels = listOf("رادار", "درخواست‌ها", "ذخیره‌ها", "شرکت‌ها")
@@ -159,12 +169,11 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    item(key = "header:search") {
-                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
-                            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
-                            visualTransformation = PersianDigitTransformation, singleLine = true, placeholder = { JobText("جست‌وجو در نتایج") },
-                            shape = RoundedCornerShape(16.dp), leadingIcon = { Icon(Icons.Default.Search, null) },
-                            trailingIcon = if (query.isNotBlank()) { { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") } } } else null)
+                    if (query.isNotBlank()) item(key = "header:activeSearch") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            JobText("جست‌وجو: $query", Modifier.weight(1f).clickable { searchOpen = true }, style = MaterialTheme.typography.labelMedium)
+                            IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") }
+                        }
                     }
                     if (tab == 0) item(key = "header:sources") {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -210,6 +219,15 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     }
                 }
             }
+            if (searchOpen) {
+                var draft by remember { mutableStateOf(query) }
+                AlertDialog(onDismissRequest = { searchOpen = false }, title = { JobText("جست‌وجو در نتایج") },
+                    text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { JobText("عنوان، شرکت یا محله") }, visualTransformation = PersianDigitTransformation,
+                        textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content)) },
+                    confirmButton = { TextButton(onClick = { query = draft.trim(); searchOpen = false; scope.launch { listState.scrollToItem(0) } }) { JobText("جست‌وجو") } },
+                    dismissButton = { TextButton(onClick = { query = ""; searchOpen = false }) { JobText("پاک کردن") } })
+            }
             if (settings) SettingsDialog(config, { settings = false }, { vm.save(it); settings = false },
                 openGeo = { settings = false; geoSettings = true })
             if (geoSettings && geoPick == null) GeoSettingsDialog(geo, { geoSettings = false }, { geoPick = it },
@@ -217,11 +235,17 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     vm.geoStore.configure(factor, green, yellow); geoSettings = false
                 }
             geoPick?.let { request ->
-                val remove: (() -> Unit)? = if (!request.home && geo.aliases.containsKey(request.key)) {
-                    { vm.geoStore.removeMapping(request.key); geoPick = null }
+                val removeKey = if (geo.aliases.containsKey(request.key)) request.key
+                    else request.companyKey?.takeIf { geo.aliases.containsKey(it) }
+                val remove: (() -> Unit)? = if (!request.home && removeKey != null) {
+                    { vm.geoStore.removeMapping(removeKey); geoPick = null }
                 } else null
-                GeoPickerDialog(request, geo, close = { geoPick = null }, choose = { place ->
-                    if (request.home) vm.geoStore.setHome(place) else vm.geoStore.map(request.key, request.label, place)
+                GeoPickerDialog(request, geo, close = { geoPick = null }, choose = { place, reuseCompany ->
+                    if (request.home) vm.geoStore.setHome(place)
+                    else if (reuseCompany && request.companyKey != null) {
+                        vm.geoStore.map(request.companyKey, request.companyLabel.ifBlank { request.label }, place)
+                        vm.geoStore.removeMapping(request.key)
+                    } else vm.geoStore.map(request.key, request.label, place)
                     geoPick = null
                 }, remove = remove)
             }
