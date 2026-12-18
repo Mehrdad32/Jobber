@@ -326,11 +326,6 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 close = { reminderHub = false },
                 open = { key -> if (jobs.any { it.key == key }) { detailKey = key; reminderHub = false } },
                 edit = { key -> reminderEdit = key }, remove = vm::removeReminder)
-            reminderEdit?.let { key -> jobs.firstOrNull { it.key == key }?.let { row ->
-                ReminderEditor(row, reminderMap[key], config.jalali, close = { reminderEdit = null },
-                    save = { value -> vm.saveReminder(value); reminderEdit = null },
-                    remove = { vm.removeReminder(key); reminderEdit = null })
-            } }
             if (companyRulesOpen) CompanyRulesDialog(companyRules, close = { companyRulesOpen = false },
                 setWhiteOnly = vm::setCompanyWhiteOnly, edit = { companyRuleEdit = it })
             companyRuleEdit?.let { name ->
@@ -364,9 +359,14 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 vm.manual(title, company, url); manual = false; consumeIncoming(); tab = 2; query = ""
             }
             selected?.let { key -> jobs.firstOrNull { it.key == key }?.let { job ->
-                ApplicationDialog(job, appMap[key], events.filter { it.jobKey == key }, config.jalali, { selected = null }, reminderMap[key], { selected = null; reminderEdit = key }) { status, note, at ->
+                ApplicationDialog(job, appMap[key], events.filter { it.jobKey == key }, config.jalali, { selected = null }, reminderMap[key], { reminderEdit = key }) { status, note, at ->
                     vm.record(key, status, note, at); selected = null
                 }
+            } }
+            reminderEdit?.let { key -> jobs.firstOrNull { it.key == key }?.let { row ->
+                ReminderEditor(row, reminderMap[key], config.jalali, close = { reminderEdit = null },
+                    save = { value -> vm.saveReminder(value); reminderEdit = null; if (!notificationAllowed) requestReminderPermission() },
+                    remove = { vm.removeReminder(key); reminderEdit = null })
             } }
         }
     }

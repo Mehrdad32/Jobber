@@ -23,8 +23,8 @@ import org.json.JSONObject
 /** All reminders are local. One next-due alarm avoids collisions and excessive scheduling. */
 internal class ReminderStore private constructor(private val context: Context) {
     private val prefs = context.getSharedPreferences("jobber_reminders_v1", Context.MODE_PRIVATE)
-    private val alarms = context.getSystemService(AlarmManager::class.java)
-    private val notifications = context.getSystemService(NotificationManager::class.java)
+    private val alarms = requireNotNull(context.getSystemService(AlarmManager::class.java))
+    private val notifications = requireNotNull(context.getSystemService(NotificationManager::class.java))
     private val _state = MutableStateFlow(load())
     val state = _state.asStateFlow()
 
