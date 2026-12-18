@@ -1,14 +1,21 @@
 package ir.mehrdad32.jobber.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.mehrdad32.jobber.BuildConfig
 import ir.mehrdad32.jobber.JobberViewModel
@@ -17,7 +24,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NetworkDiagnosticsDialog(vm: JobberViewModel, scanBusy: Boolean, close: () -> Unit, share: (String) -> Unit) {
     val events by vm.networkEvents.collectAsStateWithLifecycle()
@@ -35,15 +41,16 @@ internal fun NetworkDiagnosticsDialog(vm: JobberViewModel, scanBusy: Boolean, cl
             }
         }
     }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { JobText("عیب‌یابی شبکه") },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                JobText("تست واقعی صفحه اول تهران و جزئیات اولین آگهی، بدون فیلتر شغلی و بدون ذخیره آگهی‌ها.",
-                    style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    JobText("عیب‌یابی شبکه", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = close) { Icon(Icons.Default.Close, "بستن") }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (vm.diagnosticSources + "all").forEach { id ->
                         FilterChip(selected = selected == id, onClick = { selected = id },
                             label = { JobText(if (id == "all") "همه" else sourceLabel(id)) })
@@ -55,24 +62,29 @@ internal fun NetworkDiagnosticsDialog(vm: JobberViewModel, scanBusy: Boolean, cl
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     JobText("در حال تست: ${sourceLabel(busy.orEmpty())}")
                 } else if (scanBusy) JobText("ابتدا پایش جاری را به پایان برسانید.")
-                JobText("آخرین ۱۲۰ رخداد در حافظه موقت برنامه؛ بدون هدر، بدنه یا مقدار پارامترها. زمان HTTP تا دریافت هدر پاسخ است.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (visible.isEmpty()) JobText("هنوز رخدادی برای این منبع ثبت نشده است.")
-                visible.asReversed().forEach { event ->
-                    HorizontalDivider()
-                    JobText("${time(event.timestamp)} · ${sourceLabel(event.source)} · ${event.stage}",
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, localizeDigits = false)
-                    JobText(event.summary + (event.durationMs?.let { " · $it ms" } ?: ""), localizeDigits = false)
-                    event.endpoint?.let { JobText(it, style = MaterialTheme.typography.bodySmall, localizeDigits = false) }
+                HorizontalDivider()
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        JobText("تست صفحه اول تهران و جزئیات اولین آگهی، بدون فیلتر شغلی یا ذخیره آگهی. آخرین ۱۲۰ رخداد در حافظه موقت؛ بدون هدر، بدنه و مقدار پارامترها. زمان HTTP تا دریافت هدر پاسخ است.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (visible.isEmpty()) item { JobText("هنوز رخدادی برای این منبع ثبت نشده است.") }
+                    items(visible.asReversed()) { event ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            HorizontalDivider()
+                            JobText("${time(event.timestamp)} · ${sourceLabel(event.source)} · ${event.stage}",
+                                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, localizeDigits = false)
+                            JobText(event.summary + (event.durationMs?.let { " · $it ms" } ?: ""), localizeDigits = false)
+                            event.endpoint?.let { JobText(it, style = MaterialTheme.typography.bodySmall, localizeDigits = false) }
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { share(report()) }, enabled = visible.isNotEmpty()) { JobText("اشتراک گزارش") }
+                    TextButton(onClick = { vm.clearNetworkDiagnostics() }, enabled = busy == null && !scanBusy && events.isNotEmpty()) { JobText("پاک کردن") }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = close) { JobText("بستن") } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { share(report()) }, enabled = visible.isNotEmpty()) { JobText("اشتراک گزارش") }
-                TextButton(onClick = { vm.clearNetworkDiagnostics() }, enabled = busy == null && !scanBusy && events.isNotEmpty()) { JobText("پاک کردن") }
-            }
         }
-    )
+    }
 }

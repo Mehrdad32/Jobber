@@ -112,6 +112,27 @@ class SettingsStore(private val context: Context) {
     private val salaryHigh = longPreferencesKey("salary_high")
     private val companySmall = intPreferencesKey("company_small")
     private val companyMedium = intPreferencesKey("company_medium")
+    private val companyWhite = stringSetPreferencesKey("company_rules_white")
+    private val companyBlack = stringSetPreferencesKey("company_rules_black")
+    private val companyWhiteOnly = booleanPreferencesKey("company_rules_white_only")
+
+    val companyRules = context.settingsStore.data.map { p ->
+        CompanyRules(p[companyWhite].orEmpty(), p[companyBlack].orEmpty(), p[companyWhiteOnly] ?: false)
+    }
+
+    suspend fun setCompanyRule(name: String, rule: CompanyRule) {
+        context.settingsStore.edit { p ->
+            val rules = CompanyRules(p[companyWhite].orEmpty(), p[companyBlack].orEmpty(), p[companyWhiteOnly] ?: false)
+                .withRule(name, rule)
+            p[companyWhite] = rules.white
+            p[companyBlack] = rules.black
+        }
+    }
+
+    suspend fun setCompanyWhiteOnly(enabled: Boolean) {
+        context.settingsStore.edit { p -> p[companyWhiteOnly] = enabled }
+    }
+
     private val radarOrder = stringPreferencesKey("radar_view_order")
     private val radarNewOnly = booleanPreferencesKey("radar_view_new_only")
     private val radarUnopened = booleanPreferencesKey("radar_view_unopened")

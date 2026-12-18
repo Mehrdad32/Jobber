@@ -47,6 +47,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val events by vm.events.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
     val radarView by vm.radarView.collectAsStateWithLifecycle()
+    val companyRules by vm.companyRules.collectAsStateWithLifecycle()
     val scan by vm.scan.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val detail by vm.detail.collectAsStateWithLifecycle()
@@ -61,6 +62,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var settings by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
     var networkDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var companyRulesOpen by rememberSaveable { mutableStateOf(false) }
+    var companyRuleEdit by rememberSaveable { mutableStateOf<String?>(null) }
     var manual by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,8 +94,10 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val detailRow = jobs.firstOrNull { it.key == detailKey }
     LaunchedEffect(detailRow?.key) { detailRow?.let { vm.loadDetails(it) } }
     BackHandler(detailKey != null) { detailKey = null }
-    val radar = jobs.filter { it.source != "manual" && scan.snapshot.includes(it.source, it.key) &&
+    val unfilteredRadar = jobs.filter { it.source != "manual" && scan.snapshot.includes(it.source, it.key) &&
         (!config.hideSeen || !it.reviewed) && JobFilter.matches(it.job(), config) }
+    val radar = unfilteredRadar.filter { companyRules.allows(it.company) }
+    val companyHiddenCount = unfilteredRadar.size - radar.size
     val visibleRadar = remember(radar, radarView, appMap.keys, geo, resolver) {
         radar.applyRadarView(radarView, appMap.keys, geo.home != null) { resolver.resolve(it.job())?.km }
     }
@@ -113,6 +118,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     translate = { vm.translate(row) },
                     shareText = { text -> share(text) }, askChatGPT = askChatGPT,
                     geo = geo, estimate = resolver.resolve(row.job()), mapLocation = { mapJob(row) }, config = config,
+                    companyRule = companyRules.rule(row.company), editCompanyRule = { companyRuleEdit = row.company },
                     back = { detailKey = null }, reload = { vm.loadDetails(row) },
                     bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
                     open = { vm.originalClicked(row); open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
@@ -141,6 +147,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 DropdownMenuItem(text = { JobText("افزودن دستی") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { menuOpen = false; manual = true })
                                 DropdownMenuItem(text = { JobText("وضعیت منابع") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; diagnostics = true })
                                 DropdownMenuItem(text = { JobText("عیب‌یابی شبکه") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; networkDiagnostics = true })
+                                DropdownMenuItem(text = { JobText("لیست سفید و سیاه شرکت‌ها") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuOpen = false; companyRulesOpen = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
                             }
                         }
@@ -186,6 +193,14 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") }
                         }
                     }
+                    if (tab == 0 && (companyHiddenCount > 0 || companyRules.whiteOnly)) item(key = "header:companyRules") {
+                        TextButton(onClick = { companyRulesOpen = true }) {
+                            JobText("فیلتر شرکت‌ها · $companyHiddenCount فرصت پنهان" + if (companyRules.whiteOnly) " · فقط لیست سفید" else "")
+                        }
+                    }
+                    if (tab == 3 && companyFilter == null) item(key = "header:manageCompanyRules") {
+                        OutlinedButton(onClick = { companyRulesOpen = true }, modifier = Modifier.fillMaxWidth()) { JobText("مدیریت لیست سفید و سیاه") }
+                    }
                     if (tab == 0) item(key = "header:sources") {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -213,6 +228,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                         JobText("${rows.size} فرصت · ${rows.count { it.key in appMap }} درخواست",
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                    CompanyRuleButton(companyRules.rule(name)) { companyRuleEdit = name }
                                     Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -263,6 +279,13 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     } else vm.geoStore.map(request.key, request.label, place)
                     geoPick = null
                 }, remove = remove)
+            }
+            if (companyRulesOpen) CompanyRulesDialog(companyRules, close = { companyRulesOpen = false },
+                setWhiteOnly = vm::setCompanyWhiteOnly, edit = { companyRuleEdit = it })
+            companyRuleEdit?.let { name ->
+                CompanyRuleEditor(name, companyRules, close = { companyRuleEdit = null }, save = { label, rule ->
+                    vm.setCompanyRule(label, rule); companyRuleEdit = null
+                })
             }
             if (networkDiagnostics) NetworkDiagnosticsDialog(vm, scan.busy, close = { networkDiagnostics = false }, share = share)
             if (diagnostics) AlertDialog(onDismissRequest = { diagnostics = false },

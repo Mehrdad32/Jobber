@@ -124,6 +124,9 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     val events = dao.events().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val config = settings.config.stateIn(viewModelScope, SharingStarted.Eagerly, SearchConfig())
     val radarView = settings.radarView.stateIn(viewModelScope, SharingStarted.Eagerly, RadarViewOptions())
+    val companyRules = settings.companyRules.stateIn(viewModelScope, SharingStarted.Eagerly, CompanyRules())
+    fun setCompanyRule(name: String, rule: CompanyRule) = write { settings.setCompanyRule(name, rule) }
+    fun setCompanyWhiteOnly(enabled: Boolean) = write { settings.setCompanyWhiteOnly(enabled) }
     private val radarStore = RadarSnapshotStore(app)
     private val _scan = MutableStateFlow(ScanState(snapshot = radarStore.load()))
     val scan = _scan.asStateFlow()

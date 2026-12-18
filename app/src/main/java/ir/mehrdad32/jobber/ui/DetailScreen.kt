@@ -36,6 +36,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
     jalali: Boolean, translation: JobberViewModel.TranslationState,
     translate: () -> Unit, shareText: (String) -> Unit, askChatGPT: (String) -> Unit,
     geo: GeoState, estimate: GeoEstimate?, mapLocation: () -> Unit, config: SearchConfig,
+    companyRule: CompanyRule, editCompanyRule: () -> Unit,
     back: () -> Unit, reload: () -> Unit, bookmark: () -> Unit,
     apply: () -> Unit, open: () -> Unit, share: () -> Unit) {
     val state = detail.takeIf { it.key == job.key }
@@ -80,6 +81,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                         Column(Modifier.weight(0.65f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             JobText(job.company.ifBlank { "کارفرما نامشخص" }, style = MaterialTheme.typography.labelLarge)
                             SourceChip(job.source)
+                            if (job.company.isNotBlank()) CompanyRuleButton(companyRule, editCompanyRule)
                         }
                     }
                     HorizontalDivider(color = c.outlineVariant)
