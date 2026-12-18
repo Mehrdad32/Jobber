@@ -64,3 +64,6 @@ Correct three verified geographic reference-data errors, retain stable IDs and e
 
 ## v0.7.2
 Add Amir Abad, Saeei and Tavanir reference points, retain the existing Haft Tir point and extend aliases, and use the named Abbas Abad neighborhood reference rather than the intersection proxy. Company website fields open external HTTP(S) links; invalid or missing values remain plain text. Preserve existing commute factor and user mappings. Estimated distances are not road routing. Add unit-test cases for website validation and new aliases. No new dependencies or database migrations. Manual CI only.
+
+## v0.7.3
+Add a dedicated network diagnostics dialog with source selection, manual unfiltered first-page Tehran probe and first-result detail probe using the existing provider implementations, bounded process-local HTTP traces, status, response MIME type, time to response headers, safe error categories, scan counts, share and clear. No query values, headers, body, credentials or job content are recorded. Public endpoint paths and query key names remain visible. Probes do not write radar results or change settings. Normal requests are traced too. No new dependencies, migrations or automatic CI. Device validation pending.

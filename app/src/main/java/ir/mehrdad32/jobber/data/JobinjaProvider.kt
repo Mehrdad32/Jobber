@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 class JobinjaProvider : JobProvider {
     override val source = "jobinja"
     override val pageSize = 20
-    private val client = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS)
+    private val client = OkHttpClient.Builder().addInterceptor(NetworkDiagnostics.interceptor(source)).connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).build()
 

@@ -22,6 +22,47 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = SettingsStore(app)
     internal val geoStore = GeoStore(app)
     private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider(), QueraProvider())
+    internal val networkEvents = NetworkDiagnostics.events
+    internal val diagnosticSources = providers.map { it.source }
+    private val _probeSource = MutableStateFlow<String?>(null)
+    internal val probeSource = _probeSource.asStateFlow()
+
+    internal fun clearNetworkDiagnostics() { NetworkDiagnostics.clear() }
+
+    internal fun probeProvider(source: String) {
+        if (_probeSource.value != null || _scan.value.busy || running?.isActive == true) return
+        val provider = providers.firstOrNull { it.source == source } ?: return
+        _probeSource.value = source
+        viewModelScope.launch {
+            try {
+                NetworkDiagnostics.record(source, "TEST", "Start: first page, Tehran, no keyword or local filters")
+                val page = try {
+                    provider.search("", "tehran", 1, provider.pageSize)
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    NetworkDiagnostics.failure(source, "LIST", e)
+                    return@launch
+                }
+                NetworkDiagnostics.record(source, "LIST",
+                    "Parsed=${page.jobs.size} · total=${page.total ?: "?"} · warning=${page.warning != null}")
+                val sample = page.jobs.firstOrNull()
+                if (sample == null) {
+                    NetworkDiagnostics.record(source, "DETAIL", "Skipped: no job returned")
+                } else {
+                    try {
+                        val info = provider.details(sample.externalId)
+                        NetworkDiagnostics.record(source, "DETAIL",
+                            "Parsed · fields=${info.fields.size} · description=${info.description.isNotBlank()} · requirements=${info.requirements.isNotBlank()}")
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { NetworkDiagnostics.failure(source, "DETAIL", e) }
+                }
+            } finally {
+                NetworkDiagnostics.record(source, "TEST", "Finished")
+                _probeSource.value = null
+            }
+        }
+    }
+
     data class DetailState(val key: String = "", val loading: Boolean = false,
         val result: JobDetails? = null, val error: String? = null)
     private val _detail = MutableStateFlow(DetailState())
@@ -69,9 +110,13 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
         detailTask = viewModelScope.launch {
             try {
                 val result = provider.details(row.externalId)
+                NetworkDiagnostics.record(row.source, "DETAIL", "Parsed · fields=${result.fields.size} · description=${result.description.isNotBlank()}")
                 _detail.value = DetailState(row.key, result = result)
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { _detail.value = DetailState(row.key, error = e.message ?: "دریافت جزئیات ناموفق") }
+            catch (e: Exception) {
+                NetworkDiagnostics.failure(row.source, "DETAIL", e)
+                _detail.value = DetailState(row.key, error = e.message ?: "دریافت جزئیات ناموفق")
+            }
         }
     }
     val jobs = dao.jobs().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -112,7 +157,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun cancel() { running?.cancel() }
     fun start() {
-        if (running?.isActive == true) return
+        if (running?.isActive == true || _probeSource.value != null) return
         val c = config.value
         running = viewModelScope.launch {
             _scan.value = _scan.value.copy(busy = true, message = "در حال اتصال به منابع", reports = emptyList())
@@ -128,6 +173,9 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
                 for (p in enabled) {
                     val result = SearchEngine(p).scan(c) { index, count, term ->
                         _scan.value = _scan.value.copy(message = "${sourceLabel(p.source)} · $index از $count · $term")
+                    }
+                    result.reports.forEach { report ->
+                        NetworkDiagnostics.record(p.source, "SCAN", "Fetched=${report.fetched} · matched=${report.matched} · total=${report.total ?: "?"} · partial=${report.partial} · error=${report.error != null}")
                     }
                     all += p.source to result
                 }

@@ -15,7 +15,7 @@ import kotlin.random.Random
 class JobVisionProvider : JobProvider {
     override val source = "jobvision"
     private val clientId = Random.nextInt(10_000_000, 99_999_999).toString()
-    private val client = OkHttpClient.Builder()
+    private val client = OkHttpClient.Builder().addInterceptor(NetworkDiagnostics.interceptor(source))
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
 

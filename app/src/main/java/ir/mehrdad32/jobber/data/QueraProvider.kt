@@ -20,7 +20,7 @@ class QueraProvider : JobProvider {
     override val source = "quera"
     override val pageSize = 15
     private val host = "https://quera.org".toHttpUrl()
-    private val client = OkHttpClient.Builder()
+    private val client = OkHttpClient.Builder().addInterceptor(NetworkDiagnostics.interceptor(source))
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     private val lock = Mutex()

@@ -60,6 +60,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
+    var networkDiagnostics by rememberSaveable { mutableStateOf(false) }
     var manual by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -139,6 +140,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                     leadingIcon = { Icon(Icons.Default.List, null) }, onClick = { menuOpen = false; radarViewOpen = true })
                                 DropdownMenuItem(text = { JobText("افزودن دستی") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { menuOpen = false; manual = true })
                                 DropdownMenuItem(text = { JobText("وضعیت منابع") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; diagnostics = true })
+                                DropdownMenuItem(text = { JobText("عیب‌یابی شبکه") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; networkDiagnostics = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
                             }
                         }
@@ -262,6 +264,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     geoPick = null
                 }, remove = remove)
             }
+            if (networkDiagnostics) NetworkDiagnosticsDialog(vm, scan.busy, close = { networkDiagnostics = false }, share = share)
             if (diagnostics) AlertDialog(onDismissRequest = { diagnostics = false },
                 title = { JobText("وضعیت منابع") },
                 text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),

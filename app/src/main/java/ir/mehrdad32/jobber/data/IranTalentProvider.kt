@@ -18,7 +18,7 @@ internal fun plainHtml(value: String): String =
 
 class IranTalentProvider : JobProvider {
     override val source = "irantalent"
-    private val client = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS)
+    private val client = OkHttpClient.Builder().addInterceptor(NetworkDiagnostics.interceptor(source)).connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
         .followRedirects(false).followSslRedirects(false).build()
 
