@@ -51,6 +51,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val reminders by vm.reminderStore.state.collectAsStateWithLifecycle()
     val reminderMap = reminders.associateBy { it.jobKey }
     var reminderHub by rememberSaveable { mutableStateOf(false) }
+    var reportsOpen by rememberSaveable { mutableStateOf(false) }
     var reminderHealthOpen by rememberSaveable { mutableStateOf(false) }
     var reminderEdit by rememberSaveable { mutableStateOf<String?>(null) }
     var notificationAllowed by remember { mutableStateOf(vm.reminderStore.canNotify()) }
@@ -187,6 +188,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 DropdownMenuItem(text = { JobText("وضعیت منابع") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; diagnostics = true })
                                 DropdownMenuItem(text = { JobText("عیب‌یابی شبکه") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; networkDiagnostics = true })
                                 DropdownMenuItem(text = { JobText("لیست سفید و سیاه شرکت‌ها") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuOpen = false; companyRulesOpen = true })
+                                DropdownMenuItem(text = { JobText("داشبورد و گزارش‌ها") }, leadingIcon = { Icon(Icons.Default.List, null) }, onClick = { menuOpen = false; reportsOpen = true })
                                 DropdownMenuItem(text = { JobText("یادآوری‌ها") }, leadingIcon = { Icon(painterResource(ir.mehrdad32.jobber.R.drawable.ic_reminder_notification), null) }, onClick = { menuOpen = false; reminderHub = true })
                                 DropdownMenuItem(text = { JobText("سلامت یادآوری‌ها") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; reminderHealthOpen = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
@@ -233,6 +235,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             JobText("جست‌وجو: $query", Modifier.weight(1f).clickable { searchOpen = true }, style = MaterialTheme.typography.labelMedium)
                             IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") }
                         }
+                    }
+                    if (tab == 0 || tab == 1) item(key = "header:reports") {
+                        OutlinedButton(onClick = { reportsOpen = true }, modifier = Modifier.fillMaxWidth()) { JobText("داشبورد و گزارش‌های کاریابی") }
                     }
                     if (tab == 1) item(key = "header:reminders") {
                         OutlinedButton(onClick = { reminderHub = true }, modifier = Modifier.fillMaxWidth()) { JobText("یادآوری‌ها · ${reminders.size} مورد") }
@@ -324,6 +329,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     geoPick = null
                 }, remove = remove)
             }
+            if (reportsOpen) ReportsScreen(jobs, applications, events, reminders, visibleRadar, config.jalali, close = { reportsOpen = false }, share = share)
             if (reminderHub) ReminderHub(reminders, config.jalali, notificationAllowed, requestReminderPermission = { requestReminderPermission() },
                 openHealth = { reminderHealthOpen = true },
                 close = { reminderHub = false },
