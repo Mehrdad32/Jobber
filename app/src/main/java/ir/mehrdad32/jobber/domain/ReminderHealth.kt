@@ -14,17 +14,17 @@ internal fun manufacturerGuide(manufacturer: String, brand: String): String {
     val name = "$manufacturer $brand".lowercase(Locale.ROOT)
     return when {
         listOf("xiaomi", "poco", "redmi").any { it in name } ->
-            "Xiaomi / POCO / Redmi: در اطلاعات برنامه، Battery saver را روی No restrictions بگذارید؛ Background autostart را در تنظیمات برنامه‌ها فعال کنید. در صورت وجود، جابر را در Recent apps قفل کنید."
+            "Xiaomi / POCO / Redmi: در اطلاعات برنامه، Battery saver را روی No restrictions بگذارید؛ Background autostart را در تنظیمات برنامه‌ها فعال کنید. در صورت وجود، Jobber را در Recent apps قفل کنید."
         "samsung" in name ->
-            "Samsung: Settings → Battery → Background usage limits؛ جابر را از Sleeping و Deep sleeping apps خارج کنید. در صورت وجود، آن را به Never sleeping apps اضافه کنید."
+            "Samsung: Settings → Battery → Background usage limits؛ Jobber را از Sleeping و Deep sleeping apps خارج کنید. در صورت وجود، آن را به Never sleeping apps اضافه کنید."
         listOf("oppo", "realme", "oneplus").any { it in name } ->
             "OPPO / realme / OnePlus: در App info → Battery usage، اجرای پس‌زمینه را مجاز کنید؛ در صورت وجود Auto launch را فعال کنید."
         listOf("huawei", "honor").any { it in name } ->
-            "Huawei / HONOR: Battery → App launch؛ در صورت وجود مدیریت دستی جابر، Auto-launch و Run in background را فعال کنید."
+            "Huawei / HONOR: Battery → App launch؛ در صورت وجود مدیریت دستی Jobber، Auto-launch و Run in background را فعال کنید."
         listOf("vivo", "iqoo").any { it in name } ->
-            "vivo / iQOO: در Battery یا iManager، Background power consumption و Autostart را برای جابر بررسی کنید."
+            "vivo / iQOO: در Battery یا iManager، Background power consumption و Autostart را برای Jobber بررسی کنید."
         "google" in name || "pixel" in name || "motorola" in name ->
             "Pixel / Motorola: App info → App battery usage؛ در صورت نیاز اجازه استفاده پس‌زمینه یا حالت Unrestricted را فعال کنید."
-        else -> "در اطلاعات برنامه، Battery usage و Background activity را بررسی کنید. اگر سازنده گزینه Auto-start دارد، آن را برای جابر بررسی کنید."
+        else -> "در اطلاعات برنامه، Battery usage و Background activity را بررسی کنید. اگر سازنده گزینه Auto-start دارد، آن را برای Jobber بررسی کنید."
     }
 }

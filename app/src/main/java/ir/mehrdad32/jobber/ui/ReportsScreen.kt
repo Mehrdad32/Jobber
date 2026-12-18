@@ -43,7 +43,7 @@ internal class ReportDashboard(
     fun export(): String {
         val m = report.outcomes
         return buildString {
-            appendLine("جابر | گزارش کاریابی")
+            appendLine("Jobber | گزارش کاریابی")
             appendLine("بازه ثبت اولیه درخواست: ${rangeLabel(report, jalali)} | ${sourceName(source)}")
             appendLine("درخواست‌های ثبت‌شده: ${m.total}")
             appendLine("دارای وضعیت پاسخ: ${m.responded} (${reportPercent(m.responded, m.total)})")
@@ -203,7 +203,7 @@ internal fun ReportsScreen(
                 }
             }
             item {
-                JobText("گزارش از داده‌های محلی جابر تهیه می‌شود. بازه، تاریخ ثبت اولیه است و پیشرفت بعدی تا امروز محسوب می‌شود. آگهی‌های منابع مختلف خودکار ادغام نمی‌شوند.",
+                JobText("گزارش از داده‌های محلی Jobber تهیه می‌شود. بازه، تاریخ ثبت اولیه است و پیشرفت بعدی تا امروز محسوب می‌شود. آگهی‌های منابع مختلف خودکار ادغام نمی‌شوند.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

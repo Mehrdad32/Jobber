@@ -1,6 +1,6 @@
-# Jobber | جابر
+# Jobber
 
-Android job radar and application tracker, v0.10.1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v1.0.0-rc1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -85,3 +85,14 @@ Add offline full-screen job-search dashboard and shareable aggregate text report
 
 ## v0.10.1
 Reports now has its own bottom navigation tab between Radar and Applications. Use the chart icon to open it and the top bar to share the filtered report. The duplicate shortcuts in Radar, Applications and the overflow menu have been removed. Switching tabs preserves the reporting period, source, section and scroll position. Exported text includes company names and aggregate counts, excluding private notes.
+
+## v1.0.0-rc1
+The launcher, app bar, reminders and reports use Jobber. Expand the radar panel for the current result count, active view filter and hidden-company details. The source chips remain accessible when collapsed.
+
+### Device checks before 1.0
+- [ ] Upgrade using the existing signing key. Confirm the launcher and header show Jobber and saved jobs, applications, rules and reminders survive.
+- [ ] Collapse the radar panel. Check that the source chips follow the refresh panel with no separate heading or company summary. Expand it and verify counts after switching source and searching. Open both filter controls.
+- [ ] Check blacklist and whitelist-only filtering with known companies, then restore the original settings.
+- [ ] Scan enabled providers, open a listing and its company website, and check saved jobs and application history.
+- [ ] Switch away from Reports and back. Verify the period, source, section and scroll position persist. Check the shared text.
+- [ ] Run the two-minute notification test with the screen locked. Check a real reminder opens the right listing.

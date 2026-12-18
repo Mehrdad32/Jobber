@@ -87,7 +87,7 @@ internal class ReminderStore private constructor(private val context: Context) {
         val now = System.currentTimeMillis()
         val posted = canNotify() && runCatching {
             notifications.notify("diagnostic_test", NOTIFICATION_ID, Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_reminder_notification).setContentTitle("تست یادآوری جابر")
+                .setSmallIcon(R.drawable.ic_reminder_notification).setContentTitle("تست یادآوری Jobber")
                 .setContentText("آلارم آزمایشی اجرا شد").setAutoCancel(true).build())
         }.isSuccess
         prefs.edit().putLong("testReceived", now).putBoolean("testPosted", posted).commit()
@@ -144,7 +144,7 @@ internal class ReminderStore private constructor(private val context: Context) {
     private fun ensureChannel() {
         notifications.createNotificationChannel(NotificationChannel(CHANNEL_ID, "یادآوری استخدام",
             NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "پیگیری درخواست‌ها و مصاحبه‌های ثبت‌شده در جابر"
+            description = "پیگیری درخواست‌ها و مصاحبه‌های ثبت‌شده در Jobber"
             lockscreenVisibility = Notification.VISIBILITY_PRIVATE
         })
     }
@@ -184,7 +184,7 @@ internal class ReminderStore private constructor(private val context: Context) {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val open = PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val public = Notification.Builder(context, CHANNEL_ID).setSmallIcon(R.drawable.ic_reminder_notification)
-                .setContentTitle("جابر").setContentText("یک یادآوری استخدام دارید").build()
+                .setContentTitle("Jobber").setContentText("یک یادآوری استخدام دارید").build()
             val n = Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_reminder_notification)
                 .setContentTitle(r.kind.fa)

@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import ir.mehrdad32.jobber.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -204,7 +205,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             Icon(Icons.Default.Search, null, Modifier.padding(10.dp).size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Column {
-                            JobText("جابر", style = MaterialTheme.typography.titleLarge)
+                            JobText(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                             JobText(tab.subtitle,
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -255,21 +256,31 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         RadarPanel(radar.size, applications.size, stored.size, scan, config, jobs.isNotEmpty(),
                             expanded = radarExpanded, onToggle = { radarExpanded = !radarExpanded },
                             onScan = { if (scan.busy) vm.cancel() else vm.start() }, onSettings = { settings = true },
-                            onTab = ::selectTab)
+                            onTab = ::selectTab) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                JobText("فرصت‌های شغلی · ${displayed.size} مورد", Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelLarge)
+                                if (radarView.active()) {
+                                    TextButton(onClick = { radarViewOpen = true }) { JobText("فیلتر فعال") }
+                                }
+                            }
+                            if (companyHiddenCount > 0 || companyRules.whiteOnly) {
+                                TextButton(onClick = { companyRulesOpen = true }) {
+                                    JobText("فیلتر شرکت‌ها · $companyHiddenCount فرصت پنهان" + if (companyRules.whiteOnly) " · فقط لیست سفید" else "")
+                                }
+                            }
+                        }
                     }
-                    item(key = "header:section") {
+                    if (tab != JobberTab.RADAR) item(key = "header:section") {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                             val title = when (tab) {
-                                JobberTab.RADAR -> "فرصت‌های شغلی"
                                 JobberTab.APPLICATIONS -> "درخواست‌های من"
                                 JobberTab.SAVED -> "ذخیره‌شده‌ها"
                                 JobberTab.COMPANIES -> companyFilter ?: "شرکت‌ها"
-                                JobberTab.REPORTS -> tab.subtitle
+                                JobberTab.RADAR, JobberTab.REPORTS -> tab.subtitle
                             }
                             JobText(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            if (tab == JobberTab.RADAR && radarView.active()) JobText("فیلتر", Modifier.clickable { radarViewOpen = true }.padding(horizontal = 8.dp),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             if (tab != JobberTab.COMPANIES || companyFilter != null) JobText("${displayed.size} مورد", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -282,11 +293,6 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     }
                     if (tab == JobberTab.APPLICATIONS) item(key = "header:reminders") {
                         OutlinedButton(onClick = { reminderHub = true }, modifier = Modifier.fillMaxWidth()) { JobText("یادآوری‌ها · ${reminders.size} مورد") }
-                    }
-                    if (tab == JobberTab.RADAR && (companyHiddenCount > 0 || companyRules.whiteOnly)) item(key = "header:companyRules") {
-                        TextButton(onClick = { companyRulesOpen = true }) {
-                            JobText("فیلتر شرکت‌ها · $companyHiddenCount فرصت پنهان" + if (companyRules.whiteOnly) " · فقط لیست سفید" else "")
-                        }
                     }
                     if (tab == JobberTab.COMPANIES && companyFilter == null) item(key = "header:manageCompanyRules") {
                         OutlinedButton(onClick = { companyRulesOpen = true }, modifier = Modifier.fillMaxWidth()) { JobText("مدیریت لیست سفید و سیاه") }
@@ -425,7 +431,8 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
 @Composable private fun RadarPanel(opportunities: Int, applications: Int, saved: Int,
     scan: ir.mehrdad32.jobber.ScanState, config: SearchConfig, hasCache: Boolean,
     expanded: Boolean, onToggle: () -> Unit,
-    onScan: () -> Unit, onSettings: () -> Unit, onTab: (JobberTab) -> Unit) {
+    onScan: () -> Unit, onSettings: () -> Unit, onTab: (JobberTab) -> Unit,
+    resultSummary: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
@@ -446,20 +453,21 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
             }
             if (scan.busy) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)))
             if (expanded) {
-            JobText(scan.message, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            val enabledSources = listOfNotNull("jobvision".takeIf { config.jobVisionEnabled },
-                "irantalent".takeIf { config.iranTalentEnabled }, "jobinja".takeIf { config.jobinjaEnabled }, "quera".takeIf { config.queraEnabled })
-            val unverified = enabledSources.filter { it in scan.snapshot.incompleteSources || it !in scan.snapshot.keysBySource }
-            if (hasCache && (scan.reports.isEmpty() || unverified.isNotEmpty())) {
-                JobText(if (unverified.isEmpty()) "نتایج آخرین پایش ذخیره‌شده"
-                    else "کش تأییدنشده: " + unverified.joinToString("، ") { sourceLabel(it) },
-                    style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            }
+                JobText(scan.message, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                val enabledSources = listOfNotNull("jobvision".takeIf { config.jobVisionEnabled },
+                    "irantalent".takeIf { config.iranTalentEnabled }, "jobinja".takeIf { config.jobinjaEnabled }, "quera".takeIf { config.queraEnabled })
+                val unverified = enabledSources.filter { it in scan.snapshot.incompleteSources || it !in scan.snapshot.keysBySource }
+                if (hasCache && (scan.reports.isEmpty() || unverified.isNotEmpty())) {
+                    JobText(if (unverified.isEmpty()) "نتایج آخرین پایش ذخیره‌شده"
+                        else "کش تأییدنشده: " + unverified.joinToString("، ") { sourceLabel(it) },
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
                 HorizontalDivider(color = c.outlineVariant)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     JobText("خلاصه رادار", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     TextButton(onClick = onSettings) { JobText("فیلترها") }
                 }
+                resultSummary()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Metric("فرصت", opportunities, Modifier.weight(1f), { onTab(JobberTab.RADAR) })
                     Metric("درخواست", applications, Modifier.weight(1f), { onTab(JobberTab.APPLICATIONS) })
