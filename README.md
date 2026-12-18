@@ -67,3 +67,6 @@ Add Amir Abad, Saeei and Tavanir reference points, retain the existing Haft Tir 
 
 ## v0.7.3
 Add a dedicated network diagnostics dialog with source selection, manual unfiltered first-page Tehran probe and first-result detail probe using the existing provider implementations, bounded process-local HTTP traces, status, response MIME type, time to response headers, safe error categories, scan counts, share and clear. No query values, headers, body, credentials or job content are recorded. Public endpoint paths and query key names remain visible. Probes do not write radar results or change settings. Normal requests are traced too. No new dependencies, migrations or automatic CI. Device validation pending.
+
+## v0.7.4
+Quera now uses the provider capability for city-wide fetching with local keyword filtering. The other providers retain per-keyword server search. Local mode counts unique job IDs and marks repeated or truncated pagination incomplete; existing cache semantics are preserved. Network diagnostics reports search mode and local rejection counts. User-device diagnostics confirmed Quera list/detail HTTP 200 and parsing, but all keyword-specific searches returned zero. Whether any of the unfiltered jobs actually match the configured terms is not yet established. The configured page limit still applies. No dependencies or migration; manual CI only.

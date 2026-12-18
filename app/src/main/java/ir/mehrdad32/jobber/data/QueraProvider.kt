@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 class QueraProvider : JobProvider {
     override val source = "quera"
     override val pageSize = 15
+    override val usesServerKeywordSearch = false
     private val host = "https://quera.org".toHttpUrl()
     private val client = OkHttpClient.Builder().addInterceptor(NetworkDiagnostics.interceptor(source))
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)

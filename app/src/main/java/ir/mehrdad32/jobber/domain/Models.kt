@@ -43,6 +43,8 @@ data class JobPage(val jobs: List<Job>, val total: Int?, val warning: String? = 
 interface JobProvider {
     val source: String
     val pageSize: Int get() = 30
+    /** Low-volume providers may fetch once per city and apply configured keywords locally. */
+    val usesServerKeywordSearch: Boolean get() = true
     suspend fun search(keyword: String, city: String, page: Int, pageSize: Int): JobPage
     suspend fun details(externalId: String): JobDetails = error("جزئیات آنلاین در این منبع پشتیبانی نمی‌شود")
 }

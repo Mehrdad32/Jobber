@@ -175,7 +175,9 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
                         _scan.value = _scan.value.copy(message = "${sourceLabel(p.source)} · $index از $count · $term")
                     }
                     result.reports.forEach { report ->
-                        NetworkDiagnostics.record(p.source, "SCAN", "Fetched=${report.fetched} · matched=${report.matched} · total=${report.total ?: "?"} · partial=${report.partial} · error=${report.error != null}")
+                        val rejected = report.rejected.entries.joinToString(", ") { "${it.key}=${it.value}" }.ifBlank { "-" }
+                        val mode = if (p.usesServerKeywordSearch) "server" else "local"
+                        NetworkDiagnostics.record(p.source, "SCAN", "Mode=$mode · Fetched=${report.fetched} · matched=${report.matched} · total=${report.total ?: "?"} · rejected=$rejected · partial=${report.partial} · error=${report.error != null}")
                     }
                     all += p.source to result
                 }

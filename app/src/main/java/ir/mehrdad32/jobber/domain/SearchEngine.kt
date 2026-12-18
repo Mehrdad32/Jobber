@@ -12,7 +12,7 @@ data class SearchOutcome(val jobs: List<Job>, val reports: List<SearchReport>) {
 
 class SearchEngine(private val provider: JobProvider) {
     suspend fun scan(config: SearchConfig, progress: (Int, Int, String) -> Unit): SearchOutcome {
-        val terms = config.keywords().ifEmpty { listOf("") }
+        val terms = if (provider.usesServerKeywordSearch) config.keywords().ifEmpty { listOf("") } else listOf("")
         val results = linkedMapOf<String, Job>()
         val reports = mutableListOf<SearchReport>()
         for ((i, term) in terms.withIndex()) {
@@ -24,13 +24,15 @@ class SearchEngine(private val provider: JobProvider) {
             val warnings = linkedSetOf<String>()
             val matched = mutableSetOf<String>()
             val rejected = linkedMapOf<String, Int>()
+            val seen = mutableSetOf<String>()
             try {
                 for (page in 1..config.pages.coerceIn(1, 5)) {
                     val response = provider.search(term, config.city, page, provider.pageSize)
                     total = response.total
                     response.warning?.let { warnings.add(it) }
-                    fetched += response.jobs.size
-                    response.jobs.forEach { job ->
+                    val rows = if (provider.usesServerKeywordSearch) response.jobs else response.jobs.filter { seen.add(it.key) }
+                    fetched += rows.size
+                    rows.forEach { job ->
                         val reason = JobFilter.rejection(job, config)
                         if (reason == null) {
                             matched.add(job.key)
@@ -42,6 +44,10 @@ class SearchEngine(private val provider: JobProvider) {
                         break
                     }
                     if (response.jobs.isEmpty()) break
+                    if (!provider.usesServerKeywordSearch && rows.isEmpty()) {
+                        warnings.add("Repeated page: no new job IDs")
+                        break
+                    }
                     delay(200)
                 }
             } catch (e: CancellationException) { throw e }
