@@ -1,6 +1,6 @@
 # Jobber | جابر
 
-Android job radar and application tracker, v0.5.1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v0.10.1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -18,7 +18,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`. Unit tests: `./gradlew :app:te
 - Bookmarks, reviewed flags, share, manual entry and status history remain local. Verify existing data survives an in-place upgrade signed with the same debug key.
 
 ## Limits
-JobVision listing was verified on the user's Android device in v0.1.0; new endpoints and IranTalent require device validation. The endpoints are undocumented; implementations use public protocol observations from https://github.com/sepehr071/jobvision-mcp and https://github.com/sepehr071/iran-jobs-mcp. Jobinja and Quera are not yet integrated. Search is bounded by the chosen number of pages, matched against titles, and deduplicated by source/id, not across sources. Cached summaries are not proof of current validity; detailed responses are not stored persistently. No new dependencies or database schema changes. No personal data is seeded or committed. No automatic application submission.
+JobVision listing was verified on the user's Android device in v0.1.0; new endpoints and IranTalent require device validation. The endpoints are undocumented; implementations use public protocol observations from https://github.com/sepehr071/jobvision-mcp and https://github.com/sepehr071/iran-jobs-mcp. Jobinja and Quera are also available. Quera uses local keyword filtering. Search is bounded by the chosen number of pages, matched against titles, and deduplicated by source/id, not across sources. Cached summaries are not proof of current validity; detailed responses are not stored persistently. No new dependencies or database schema changes. No personal data is seeded or committed. No automatic application submission.
 
 ## v0.3.0 UI polish
 Unified full Material 3 color scheme, local Vazirmatn font (OFL), compact dashboard, clickable counters, clearer navigation and cards, dedicated detail layout, consistent status chips and timeline. No API/filter or database schema changes. Company initials are placeholders, not actual logos. Manual entry remains accessible in the top bar. No automatic CI or new dependency. Build/test on device.
@@ -82,3 +82,6 @@ Reminder health screen shows Android notification/channel status, exact-alarm ca
 
 ## v0.10.0
 Add offline full-screen job-search dashboard and shareable aggregate text report. Cohorts filter by local calendar date of the first recorded application (7/30/90 days or all) and source. Historical recorded response/interview/offer/acceptance milestones count distinct application keys, separately from current stages; no unrecorded interview is inferred. Response latency uses only recorded APPLIED baseline and subsequent recorded response event, shows sample size, mean and median. Includes current stage distribution, application trend, source and normalized company comparisons, lifetime/current radar interactions and reminder counts independent of date cohort. No cross-provider identity deduplication, no private notes in report, no new dependencies or Room migration, manual CI only. v0.9.1 background locked-screen notification confirmed by user on one device; other manufacturers and whitelist remain unverified. Device/build validation pending.
+
+## v0.10.1
+Reports now has its own bottom navigation tab between Radar and Applications. Use the chart icon to open it and the top bar to share the filtered report. The duplicate shortcuts in Radar, Applications and the overflow menu have been removed. Switching tabs preserves the reporting period, source, section and scroll position. Exported text includes company names and aggregate counts, excluding private notes.

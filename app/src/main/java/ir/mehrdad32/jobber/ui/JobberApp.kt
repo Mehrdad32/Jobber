@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -40,6 +41,25 @@ import ir.mehrdad32.jobber.JobberViewModel
 import ir.mehrdad32.jobber.data.*
 import ir.mehrdad32.jobber.domain.*
 
+private enum class JobberTab(val label: String, val subtitle: String) {
+    RADAR("رادار", "رادار فرصت‌ها"),
+    REPORTS("گزارش‌ها", "داشبورد و گزارش‌ها"),
+    APPLICATIONS("درخواست‌ها", "مسیر استخدام"),
+    SAVED("ذخیره‌ها", "فرصت‌های ذخیره‌شده"),
+    COMPANIES("شرکت‌ها", "بانک شرکت‌ها")
+}
+
+@Composable
+private fun TabIcon(tab: JobberTab) {
+    when (tab) {
+        JobberTab.RADAR -> Icon(Icons.Default.Search, tab.label)
+        JobberTab.REPORTS -> Icon(painterResource(R.drawable.ic_reports), tab.label)
+        JobberTab.APPLICATIONS -> Icon(Icons.Default.List, tab.label)
+        JobberTab.SAVED -> Icon(Icons.Default.Star, tab.label)
+        JobberTab.COMPANIES -> Icon(Icons.Default.Home, tab.label)
+    }
+}
+
 private fun stage(value: String) = ApplicationStage.entries.firstOrNull { it.name == value }?.fa ?: value
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,7 +71,6 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val reminders by vm.reminderStore.state.collectAsStateWithLifecycle()
     val reminderMap = reminders.associateBy { it.jobKey }
     var reminderHub by rememberSaveable { mutableStateOf(false) }
-    var reportsOpen by rememberSaveable { mutableStateOf(false) }
     var reminderHealthOpen by rememberSaveable { mutableStateOf(false) }
     var reminderEdit by rememberSaveable { mutableStateOf<String?>(null) }
     var notificationAllowed by remember { mutableStateOf(vm.reminderStore.canNotify()) }
@@ -91,7 +110,10 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var geoPick by remember { mutableStateOf<GeoPickRequest?>(null) }
     fun mapJob(row: JobRow) { geoPick = GeoPickRequest(geoMappingKey(row.job()), geoMappingLabel(row.job()),
         companyKey = geoCompanyKey(row.job()), companyLabel = row.company) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(JobberTab.RADAR) }
+    var reportPeriod by rememberSaveable { mutableStateOf(ReportPeriod.MONTH) }
+    var reportSource by rememberSaveable { mutableStateOf("all") }
+    val reportState = rememberSaveableStateHolder()
     var settings by rememberSaveable { mutableStateOf(false) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
     var networkDiagnostics by rememberSaveable { mutableStateOf(false) }
@@ -105,8 +127,13 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var radarViewOpen by rememberSaveable { mutableStateOf(false) }
-    var dashboardExpanded by rememberSaveable { mutableStateOf(false) }
+    var radarExpanded by rememberSaveable { mutableStateOf(false) }
     var sourceFilter by rememberSaveable { mutableStateOf("all") }
+    fun selectTab(destination: JobberTab) {
+        tab = destination
+        query = ""
+        companyFilter = null
+    }
     val scope = rememberCoroutineScope()
     // Keep these states outside the detail/list branch; each tab retains its own viewport.
     val radarListState = rememberLazyListState()
@@ -115,10 +142,11 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val companiesListState = rememberLazyListState()
     val companyJobsListState = key(companyFilter) { rememberLazyListState() }
     val listState = when (tab) {
-        0 -> radarListState
-        1 -> applicationsListState
-        2 -> savedListState
-        else -> if (companyFilter == null) companiesListState else companyJobsListState
+        JobberTab.RADAR -> radarListState
+        JobberTab.REPORTS -> null
+        JobberTab.APPLICATIONS -> applicationsListState
+        JobberTab.SAVED -> savedListState
+        JobberTab.COMPANIES -> if (companyFilter == null) companiesListState else companyJobsListState
     }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snack.showSnackbar(it); vm.clearMessage() } }
@@ -141,12 +169,16 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
         radar.applyRadarView(radarView, appMap.keys, geo.home != null) { resolver.resolve(it.job())?.km }
     }
     val stored = jobs.filter { it.bookmarked }
+    val dashboard = if (tab == JobberTab.REPORTS && detailRow == null) {
+        rememberReportDashboard(jobs, applications, events, reminders, visibleRadar, config.jalali, reportPeriod, reportSource)
+    } else null
     val displayed = when (tab) {
-        0 -> visibleRadar
-        1 -> jobs.filter { it.key in appMap }.sortedByDescending { appMap[it.key]?.updatedAt }
-        2 -> stored
-        else -> jobs.filter { companyFilter != null && it.company == companyFilter }
-    }.filter { tab != 0 || sourceFilter == "all" || it.source == sourceFilter }
+        JobberTab.RADAR -> visibleRadar
+        JobberTab.REPORTS -> emptyList()
+        JobberTab.APPLICATIONS -> jobs.filter { it.key in appMap }.sortedByDescending { appMap[it.key]?.updatedAt }
+        JobberTab.SAVED -> stored
+        JobberTab.COMPANIES -> jobs.filter { companyFilter != null && it.company == companyFilter }
+    }.filter { tab != JobberTab.RADAR || sourceFilter == "all" || it.source == sourceFilter }
         .filter { query.isBlank() || normalize((it.title + " " + it.company + " " + it.region).asciiDigits()).contains(normalize(query.asciiDigits())) }
 
     JobberTheme {
@@ -173,22 +205,25 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         }
                         Column {
                             JobText("جابر", style = MaterialTheme.typography.titleLarge)
-                            JobText(listOf("رادار فرصت‌ها", "مسیر استخدام", "فرصت‌های ذخیره‌شده", "بانک شرکت‌ها")[tab],
+                            JobText(tab.subtitle,
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } }, actions = {
-                        IconButton(onClick = { searchOpen = true }) { Icon(Icons.Default.Search, "جست‌وجو در نتایج",
-                            tint = if (query.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (dashboard != null) {
+                            IconButton(onClick = { share(dashboard.export()) }) { Icon(Icons.Default.Share, "اشتراک گزارش") }
+                        } else {
+                            IconButton(onClick = { searchOpen = true }) { Icon(Icons.Default.Search, "جست‌وجو در نتایج",
+                                tint = if (query.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "منو") }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                if (tab == 0) DropdownMenuItem(text = { JobText(if (radarView.active()) "مرتب‌سازی و فیلتر (فعال)" else "مرتب‌سازی و فیلتر رادار") },
+                                if (tab == JobberTab.RADAR) DropdownMenuItem(text = { JobText(if (radarView.active()) "مرتب‌سازی و فیلتر (فعال)" else "مرتب‌سازی و فیلتر رادار") },
                                     leadingIcon = { Icon(Icons.Default.List, null) }, onClick = { menuOpen = false; radarViewOpen = true })
                                 DropdownMenuItem(text = { JobText("افزودن دستی") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { menuOpen = false; manual = true })
                                 DropdownMenuItem(text = { JobText("وضعیت منابع") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; diagnostics = true })
                                 DropdownMenuItem(text = { JobText("عیب‌یابی شبکه") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; networkDiagnostics = true })
                                 DropdownMenuItem(text = { JobText("لیست سفید و سیاه شرکت‌ها") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuOpen = false; companyRulesOpen = true })
-                                DropdownMenuItem(text = { JobText("داشبورد و گزارش‌ها") }, leadingIcon = { Icon(Icons.Default.List, null) }, onClick = { menuOpen = false; reportsOpen = true })
                                 DropdownMenuItem(text = { JobText("یادآوری‌ها") }, leadingIcon = { Icon(painterResource(ir.mehrdad32.jobber.R.drawable.ic_reminder_notification), null) }, onClick = { menuOpen = false; reminderHub = true })
                                 DropdownMenuItem(text = { JobText("سلامت یادآوری‌ها") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; reminderHealthOpen = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
@@ -196,37 +231,46 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         }
                     }) },
                 bottomBar = { NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                    val labels = listOf("رادار", "درخواست‌ها", "ذخیره‌ها", "شرکت‌ها")
-                    val icons = listOf(Icons.Default.Search, Icons.Default.List, Icons.Default.Star, Icons.Default.Home)
-                    labels.forEachIndexed { index, label ->
-                        NavigationBarItem(selected = tab == index,
-                            onClick = { tab = index; query = ""; companyFilter = null },
+                    JobberTab.entries.forEach { destination ->
+                        NavigationBarItem(selected = tab == destination,
+                            onClick = { selectTab(destination) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
                                 indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            icon = { Icon(icons[index], label) })
+                            icon = { TabIcon(destination) })
                     }
                 } }
             ) { inset ->
-                LazyColumn(Modifier.fillMaxSize().padding(inset), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
+                if (dashboard != null) {
+                    reportState.SaveableStateProvider("reports") {
+                        ReportsScreen(dashboard, Modifier.fillMaxSize().padding(inset),
+                            onPeriod = { reportPeriod = it }, onSource = { reportSource = it })
+                    }
+                } else if (listState != null) LazyColumn(Modifier.fillMaxSize().padding(inset), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (tab == 0) item(key = "header:radar") {
+                    if (tab == JobberTab.RADAR) item(key = "header:radar") {
                         RadarPanel(radar.size, applications.size, stored.size, scan, config, jobs.isNotEmpty(),
-                            expanded = dashboardExpanded, onToggle = { dashboardExpanded = !dashboardExpanded },
+                            expanded = radarExpanded, onToggle = { radarExpanded = !radarExpanded },
                             onScan = { if (scan.busy) vm.cancel() else vm.start() }, onSettings = { settings = true },
-                            onTab = { tab = it; query = ""; companyFilter = null })
+                            onTab = ::selectTab)
                     }
                     item(key = "header:section") {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                            JobText(when (tab) { 0 -> "فرصت‌های شغلی"; 1 -> "درخواست‌های من"; 2 -> "ذخیره‌شده‌ها"; else -> companyFilter ?: "شرکت‌ها" },
-                                style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            if (tab == 0 && radarView.active()) JobText("فیلتر", Modifier.clickable { radarViewOpen = true }.padding(horizontal = 8.dp),
+                            val title = when (tab) {
+                                JobberTab.RADAR -> "فرصت‌های شغلی"
+                                JobberTab.APPLICATIONS -> "درخواست‌های من"
+                                JobberTab.SAVED -> "ذخیره‌شده‌ها"
+                                JobberTab.COMPANIES -> companyFilter ?: "شرکت‌ها"
+                                JobberTab.REPORTS -> tab.subtitle
+                            }
+                            JobText(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            if (tab == JobberTab.RADAR && radarView.active()) JobText("فیلتر", Modifier.clickable { radarViewOpen = true }.padding(horizontal = 8.dp),
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            if (tab != 3 || companyFilter != null) JobText("${displayed.size} مورد", style = MaterialTheme.typography.labelMedium,
+                            if (tab != JobberTab.COMPANIES || companyFilter != null) JobText("${displayed.size} مورد", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -236,21 +280,18 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") }
                         }
                     }
-                    if (tab == 0 || tab == 1) item(key = "header:reports") {
-                        OutlinedButton(onClick = { reportsOpen = true }, modifier = Modifier.fillMaxWidth()) { JobText("داشبورد و گزارش‌های کاریابی") }
-                    }
-                    if (tab == 1) item(key = "header:reminders") {
+                    if (tab == JobberTab.APPLICATIONS) item(key = "header:reminders") {
                         OutlinedButton(onClick = { reminderHub = true }, modifier = Modifier.fillMaxWidth()) { JobText("یادآوری‌ها · ${reminders.size} مورد") }
                     }
-                    if (tab == 0 && (companyHiddenCount > 0 || companyRules.whiteOnly)) item(key = "header:companyRules") {
+                    if (tab == JobberTab.RADAR && (companyHiddenCount > 0 || companyRules.whiteOnly)) item(key = "header:companyRules") {
                         TextButton(onClick = { companyRulesOpen = true }) {
                             JobText("فیلتر شرکت‌ها · $companyHiddenCount فرصت پنهان" + if (companyRules.whiteOnly) " · فقط لیست سفید" else "")
                         }
                     }
-                    if (tab == 3 && companyFilter == null) item(key = "header:manageCompanyRules") {
+                    if (tab == JobberTab.COMPANIES && companyFilter == null) item(key = "header:manageCompanyRules") {
                         OutlinedButton(onClick = { companyRulesOpen = true }, modifier = Modifier.fillMaxWidth()) { JobText("مدیریت لیست سفید و سیاه") }
                     }
-                    if (tab == 0) item(key = "header:sources") {
+                    if (tab == JobberTab.RADAR) item(key = "header:sources") {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("all" to "همه", "jobvision" to "جاب‌ویژن", "jobinja" to "جابینجا", "irantalent" to "ایران‌تلنت", "quera" to "کوئرا").forEach { (id, label) ->
@@ -263,7 +304,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             TextButton(onClick = { geoSettings = true }) { JobText(if (geo.home == null) "تنظیم منزل" else "فاصله‌ها") }
                         }
                     }
-                    if (tab == 3 && companyFilter == null) {
+                    if (tab == JobberTab.COMPANIES && companyFilter == null) {
                         val companies = jobs.filter { it.company.isNotBlank() }.groupBy { it.company }.toSortedMap()
                         items(companies.entries.filter { normalize(it.key.asciiDigits()).contains(normalize(query.asciiDigits())) }.toList(), key = { it.key }) { (name, rows) ->
                             Card(onClick = { companyFilter = name; query = "" }, modifier = Modifier.fillMaxWidth(),
@@ -284,14 +325,14 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         }
                         if (companies.isEmpty()) item { Empty("هنوز شرکتی ثبت نشده است.") }
                     } else {
-                        if (tab == 3) item(key = "header:company") { TextButton(onClick = { companyFilter = null }) { JobText("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
+                        if (tab == JobberTab.COMPANIES) item(key = "header:company") { TextButton(onClick = { companyFilter = null }) { JobText("همه شرکت‌ها · ${companyFilter.orEmpty()}") } }
                         items(displayed, key = { it.key }) { job ->
                             JobCard(job, appMap[job.key], geo, resolver.resolve(job.job()), { mapJob(job) },
                                 { vm.detailOpened(job); detailKey = job.key }, { vm.bookmark(job) }, { vm.review(job) },
                                 { selected = job.key },
                                 { share("${job.title}\n${job.company}\n${job.url}") })
                         }
-                        if (displayed.isEmpty()) item { Empty(if (tab == 0) "نتیجه‌ای برای نمایش نیست؛ وضعیت پایش را بررسی کنید." else "هنوز موردی ثبت نشده است.") }
+                        if (displayed.isEmpty()) item { Empty(if (tab == JobberTab.RADAR) "نتیجه‌ای برای نمایش نیست؛ وضعیت پایش را بررسی کنید." else "هنوز موردی ثبت نشده است.") }
                     }
                 }
             }
@@ -299,7 +340,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 vm.saveRadarView(value); radarViewOpen = false
                 scope.launch { radarListState.scrollToItem(0) }
             }
-            if (searchOpen) {
+            if (searchOpen && listState != null) {
                 var draft by remember { mutableStateOf(query) }
                 AlertDialog(onDismissRequest = { searchOpen = false }, title = { JobText("جست‌وجو در نتایج") },
                     text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), singleLine = true,
@@ -329,7 +370,6 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     geoPick = null
                 }, remove = remove)
             }
-            if (reportsOpen) ReportsScreen(jobs, applications, events, reminders, visibleRadar, config.jalali, close = { reportsOpen = false }, share = share)
             if (reminderHub) ReminderHub(reminders, config.jalali, notificationAllowed, requestReminderPermission = { requestReminderPermission() },
                 openHealth = { reminderHealthOpen = true },
                 close = { reminderHub = false },
@@ -367,7 +407,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     }
                 }) }) { JobText("اشتراک گزارش") } })
             if (manual) ManualDialog(incoming.orEmpty(), { manual = false; consumeIncoming() }) { title, company, url ->
-                vm.manual(title, company, url); manual = false; consumeIncoming(); tab = 2; query = ""
+                vm.manual(title, company, url); manual = false; consumeIncoming(); selectTab(JobberTab.SAVED)
             }
             selected?.let { key -> jobs.firstOrNull { it.key == key }?.let { job ->
                 ApplicationDialog(job, appMap[key], events.filter { it.jobKey == key }, config.jalali, { selected = null }, reminderMap[key], { reminderEdit = key }) { status, note, at ->
@@ -385,7 +425,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
 @Composable private fun RadarPanel(opportunities: Int, applications: Int, saved: Int,
     scan: ir.mehrdad32.jobber.ScanState, config: SearchConfig, hasCache: Boolean,
     expanded: Boolean, onToggle: () -> Unit,
-    onScan: () -> Unit, onSettings: () -> Unit, onTab: (Int) -> Unit) {
+    onScan: () -> Unit, onSettings: () -> Unit, onTab: (JobberTab) -> Unit) {
     val c = MaterialTheme.colorScheme
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
@@ -401,7 +441,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 }
                 FilledTonalIconButton(onClick = onToggle) {
                     Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        if (expanded) "جمع کردن داشبورد" else "باز کردن داشبورد")
+                        if (expanded) "جمع کردن خلاصه رادار" else "باز کردن خلاصه رادار")
                 }
             }
             if (scan.busy) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)))
@@ -421,9 +461,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     TextButton(onClick = onSettings) { JobText("فیلترها") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Metric("فرصت", opportunities, Modifier.weight(1f), { onTab(0) })
-                    Metric("درخواست", applications, Modifier.weight(1f), { onTab(1) })
-                    Metric("ذخیره", saved, Modifier.weight(1f), { onTab(2) })
+                    Metric("فرصت", opportunities, Modifier.weight(1f), { onTab(JobberTab.RADAR) })
+                    Metric("درخواست", applications, Modifier.weight(1f), { onTab(JobberTab.APPLICATIONS) })
+                    Metric("ذخیره", saved, Modifier.weight(1f), { onTab(JobberTab.SAVED) })
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MetaChip(if (config.city == "tehran") "تهران" else "همه شهرها")
