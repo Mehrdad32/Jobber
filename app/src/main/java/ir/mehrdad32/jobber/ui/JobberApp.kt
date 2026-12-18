@@ -51,6 +51,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val reminders by vm.reminderStore.state.collectAsStateWithLifecycle()
     val reminderMap = reminders.associateBy { it.jobKey }
     var reminderHub by rememberSaveable { mutableStateOf(false) }
+    var reminderHealthOpen by rememberSaveable { mutableStateOf(false) }
     var reminderEdit by rememberSaveable { mutableStateOf<String?>(null) }
     var notificationAllowed by remember { mutableStateOf(vm.reminderStore.canNotify()) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -187,6 +188,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 DropdownMenuItem(text = { JobText("عیب‌یابی شبکه") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; networkDiagnostics = true })
                                 DropdownMenuItem(text = { JobText("لیست سفید و سیاه شرکت‌ها") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuOpen = false; companyRulesOpen = true })
                                 DropdownMenuItem(text = { JobText("یادآوری‌ها") }, leadingIcon = { Icon(painterResource(ir.mehrdad32.jobber.R.drawable.ic_reminder_notification), null) }, onClick = { menuOpen = false; reminderHub = true })
+                                DropdownMenuItem(text = { JobText("سلامت یادآوری‌ها") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; reminderHealthOpen = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
                             }
                         }
@@ -323,9 +325,12 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 }, remove = remove)
             }
             if (reminderHub) ReminderHub(reminders, config.jalali, notificationAllowed, requestReminderPermission = { requestReminderPermission() },
+                openHealth = { reminderHealthOpen = true },
                 close = { reminderHub = false },
                 open = { key -> if (jobs.any { it.key == key }) { detailKey = key; reminderHub = false } },
                 edit = { key -> reminderEdit = key }, remove = vm::removeReminder)
+            if (reminderHealthOpen) ReminderHealthDialog(vm.reminderStore, config.jalali, close = { reminderHealthOpen = false },
+                requestNotification = { requestReminderPermission() }, share = share)
             if (companyRulesOpen) CompanyRulesDialog(companyRules, close = { companyRulesOpen = false },
                 setWhiteOnly = vm::setCompanyWhiteOnly, edit = { companyRuleEdit = it })
             companyRuleEdit?.let { name ->

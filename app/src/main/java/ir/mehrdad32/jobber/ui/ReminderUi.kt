@@ -19,7 +19,7 @@ import ir.mehrdad32.jobber.domain.*
 
 @Composable
 internal fun ReminderHub(reminders: List<JobReminder>, jalali: Boolean, notificationAllowed: Boolean,
-    requestReminderPermission: () -> Unit, close: () -> Unit, open: (String) -> Unit, edit: (String) -> Unit, remove: (String) -> Unit) {
+    requestReminderPermission: () -> Unit, openHealth: () -> Unit, close: () -> Unit, open: (String) -> Unit, edit: (String) -> Unit, remove: (String) -> Unit) {
     var confirmRemove by rememberSaveable { mutableStateOf<String?>(null) }
     val now = System.currentTimeMillis()
     AlertDialog(onDismissRequest = close, title = { JobText("یادآوری‌ها") }, text = {
@@ -28,7 +28,8 @@ internal fun ReminderHub(reminders: List<JobReminder>, jalali: Boolean, notifica
                 JobText("اعلان‌ها غیرفعال‌اند. یادآوری ذخیره می‌شود اما اعلان ارسال نمی‌شود.", color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = requestReminderPermission) { JobText("فعال‌سازی اعلان‌ها") }
             }
-            JobText("زمان اعلان تقریبی است و ممکن است به‌دلیل مدیریت باتری دیرتر نمایش داده شود.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = openHealth, modifier = Modifier.fillMaxWidth()) { JobText("سلامت و عیب‌یابی یادآوری‌ها") }
+            JobText("زمان اعلان به مجوز آلارم دقیق و محدودیت‌های باتری بستگی دارد.", style = MaterialTheme.typography.bodySmall)
             if (reminders.isEmpty()) JobText("برای افزودن، از دکمه یادآوری در جزئیات فرصت یا پیگیری درخواست استفاده کنید.")
             else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(reminders, key = { it.jobKey }) { r ->
@@ -99,7 +100,7 @@ internal fun ReminderEditor(row: JobRow, existing: JobReminder?, jalali: Boolean
             if (!valid) JobText("زمان آینده معتبر و یادداشت حداکثر ۵۰۰ حرف لازم است.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(note, { if (it.length <= 500) note = it }, modifier = Modifier.fillMaxWidth(),
                 label = { JobText("یادداشت اختیاری") }, minLines = 2)
-            JobText("برای هر آگهی یک یادآوری فعال؛ زمان اعلان تقریبی است.", style = MaterialTheme.typography.bodySmall)
+            JobText("برای هر آگهی یک یادآوری فعال؛ وضعیت دقت اعلان در سلامت یادآوری‌ها قابل بررسی است.", style = MaterialTheme.typography.bodySmall)
             if (existing != null) TextButton(onClick = { delete = true }) { JobText("حذف یادآوری", color = MaterialTheme.colorScheme.error) }
         }
     }, confirmButton = { TextButton(enabled = valid, onClick = {

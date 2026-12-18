@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
     private var reminderIncoming by mutableStateOf<String?>(null)
     override fun onResume() {
         super.onResume()
-        ir.mehrdad32.jobber.data.ReminderStore.get(this).schedule()
+        ir.mehrdad32.jobber.data.ReminderStore.get(this).deliverDue("foreground")
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -2,6 +2,8 @@ package ir.mehrdad32.jobber.data
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.ActivityManager
+import android.os.PowerManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -27,6 +29,79 @@ internal class ReminderStore private constructor(private val context: Context) {
     private val notifications = requireNotNull(context.getSystemService(NotificationManager::class.java))
     private val _state = MutableStateFlow(load())
     val state = _state.asStateFlow()
+    private val _healthRevision = MutableStateFlow(0L)
+    val healthRevision = _healthRevision.asStateFlow()
+    private fun changed() { _healthRevision.value += 1 }
+
+    fun canExact(): Boolean = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
+
+    fun health(): ReminderHealth {
+        val power = requireNotNull(context.getSystemService(PowerManager::class.java))
+        val activity = requireNotNull(context.getSystemService(ActivityManager::class.java))
+        return ReminderHealth(canNotify(), canExact(), power.isIgnoringBatteryOptimizations(context.packageName),
+            if (Build.VERSION.SDK_INT >= 28) activity.isBackgroundRestricted else null,
+            power.isPowerSaveMode, nextReminderTime(_state.value), prefs.getLong("scheduledFor", 0),
+            prefs.getString("scheduleMode", "none").orEmpty(), prefs.getLong("lastReceiver", 0),
+            prefs.getLong("lastExpected", 0), prefs.getLong("lastPosted", 0),
+            prefs.getString("lastDeliveryReason", "").orEmpty(), prefs.getLong("testDue", 0),
+            prefs.getLong("testReceived", 0), prefs.getString("testMode", "none").orEmpty(),
+            prefs.getBoolean("testPosted", false))
+    }
+
+    private fun setAlarm(at: Long, pending: PendingIntent): String {
+        if (canExact()) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                return "exact"
+            } catch (_: SecurityException) { /* Permission changed between check and call. */ }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        return "inexact"
+    }
+
+    private fun testIntent(): PendingIntent = PendingIntent.getBroadcast(context, 1,
+        Intent(context, ReminderReceiver::class.java).setAction(ACTION_TEST),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    @Synchronized fun startTest() {
+        if (!canNotify()) return
+        val target = System.currentTimeMillis() + 120_000L
+        alarms.cancel(testIntent())
+        val mode = setAlarm(target, testIntent())
+        prefs.edit().putLong("testDue", target).putLong("testReceived", 0).putBoolean("testPosted", false)
+            .putString("testMode", mode).commit()
+        notifications.cancel("diagnostic_test", NOTIFICATION_ID)
+        changed()
+    }
+
+    @Synchronized fun cancelTest() {
+        alarms.cancel(testIntent())
+        prefs.edit().remove("testDue").remove("testReceived").remove("testMode").remove("testPosted").commit()
+        notifications.cancel("diagnostic_test", NOTIFICATION_ID)
+        changed()
+    }
+
+    @Synchronized fun deliverTest() {
+        val due = prefs.getLong("testDue", 0)
+        if (due <= 0 || prefs.getLong("testReceived", 0) > 0) return
+        val now = System.currentTimeMillis()
+        val posted = canNotify() && runCatching {
+            notifications.notify("diagnostic_test", NOTIFICATION_ID, Notification.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_reminder_notification).setContentTitle("تست یادآوری جابر")
+                .setContentText("آلارم آزمایشی اجرا شد").setAutoCancel(true).build())
+        }.isSuccess
+        prefs.edit().putLong("testReceived", now).putBoolean("testPosted", posted).commit()
+        changed()
+    }
+
+    @Synchronized fun restoreTest() {
+        val due = prefs.getLong("testDue", 0)
+        if (due > 0 && prefs.getLong("testReceived", 0) == 0L && canNotify()) {
+            val mode = setAlarm(maxOf(due, System.currentTimeMillis() + 1000), testIntent())
+            prefs.edit().putString("testMode", mode).commit()
+        }
+        changed()
+    }
 
     private fun load(): List<JobReminder> {
         val array = runCatching { JSONArray(prefs.getString("items", "[]") ?: "[]") }.getOrDefault(JSONArray())
@@ -84,15 +159,24 @@ internal class ReminderStore private constructor(private val context: Context) {
     @Synchronized fun schedule() {
         val pending = alarmIntent()
         alarms.cancel(pending)
-        if (!canNotify()) return
-        val next = nextReminderTime(_state.value) ?: return
-        // Inexact, power-aware scheduling. No special exact-alarm permission.
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(next, System.currentTimeMillis() + 1000), pending)
+        val next = nextReminderTime(_state.value)
+        val mode = if (!canNotify()) "notifications_disabled" else if (next == null) "none"
+            else setAlarm(maxOf(next, System.currentTimeMillis() + 1000), pending)
+        prefs.edit().putLong("scheduledFor", if (mode == "exact" || mode == "inexact") next ?: 0L else 0L)
+            .putString("scheduleMode", mode).commit()
+        changed()
     }
 
-    @Synchronized fun deliverDue() {
+    @Synchronized fun deliverDue(reason: String = "alarm") {
+        val now = System.currentTimeMillis()
+        if (reason == "alarm") {
+            prefs.edit().putLong("lastReceiver", now).commit()
+            changed()
+        }
         if (!canNotify()) { schedule(); return }
-        val due = dueReminders(_state.value, System.currentTimeMillis())
+        val due = dueReminders(_state.value, now)
+        if (due.isNotEmpty()) prefs.edit().putLong("lastExpected", due.first().at)
+            .putString("lastDeliveryReason", reason).putLong("lastPosted", 0).commit()
         val delivered = mutableSetOf<String>()
         for (r in due) {
             val launch = Intent(context, MainActivity::class.java)
@@ -110,7 +194,11 @@ internal class ReminderStore private constructor(private val context: Context) {
                 .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
             if (runCatching { notifications.notify(r.jobKey, NOTIFICATION_ID, n) }.isSuccess) delivered.add(r.jobKey)
         }
-        if (delivered.isNotEmpty()) persist(_state.value.map { if (it.jobKey in delivered) it.copy(notified = true) else it })
+        if (delivered.isNotEmpty()) {
+            persist(_state.value.map { if (it.jobKey in delivered) it.copy(notified = true) else it })
+            prefs.edit().putLong("lastPosted", System.currentTimeMillis()).commit()
+        }
+        changed()
         // Avoid a tight alarm retry loop on notification failure. Resume/boot can retry.
         if (delivered.size == due.size) schedule()
     }
@@ -118,7 +206,8 @@ internal class ReminderStore private constructor(private val context: Context) {
     companion object {
         const val ACTION_ALARM = "ir.mehrdad32.jobber.REMINDER_ALARM"
         const val ACTION_OPEN = "ir.mehrdad32.jobber.OPEN_REMINDER"
-        private const val CHANNEL_ID = "jobber_reminders"
+        const val ACTION_TEST = "ir.mehrdad32.jobber.REMINDER_TEST"
+        const val CHANNEL_ID = "jobber_reminders"
         private const val NOTIFICATION_ID = 101
         @Volatile private var instance: ReminderStore? = null
         fun get(context: Context): ReminderStore = instance ?: synchronized(this) {
@@ -133,8 +222,12 @@ class ReminderReceiver : BroadcastReceiver() {
         val store = ReminderStore.get(context)
         when (intent.action) {
             ReminderStore.ACTION_ALARM -> store.deliverDue()
+            ReminderStore.ACTION_TEST -> store.deliverTest()
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED -> store.schedule()
+            Intent.ACTION_TIMEZONE_CHANGED, AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
+                store.schedule()
+                store.restoreTest()
+            }
         }
     }
 }
