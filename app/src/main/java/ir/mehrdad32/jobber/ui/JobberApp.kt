@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,7 +57,7 @@ private fun TabIcon(tab: JobberTab) {
     when (tab) {
         JobberTab.RADAR -> Icon(Icons.Default.Search, tab.label)
         JobberTab.REPORTS -> Icon(painterResource(R.drawable.ic_reports), tab.label)
-        JobberTab.APPLICATIONS -> Icon(Icons.Default.List, tab.label)
+        JobberTab.APPLICATIONS -> Icon(Icons.AutoMirrored.Filled.List, tab.label)
         JobberTab.SAVED -> Icon(Icons.Default.Star, tab.label)
         JobberTab.COMPANIES -> Icon(Icons.Default.Home, tab.label)
     }
@@ -220,7 +222,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "منو") }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 if (tab == JobberTab.RADAR) DropdownMenuItem(text = { JobText(if (radarView.active()) "مرتب‌سازی و فیلتر (فعال)" else "مرتب‌سازی و فیلتر رادار") },
-                                    leadingIcon = { Icon(Icons.Default.List, null) }, onClick = { menuOpen = false; radarViewOpen = true })
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) }, onClick = { menuOpen = false; radarViewOpen = true })
                                 DropdownMenuItem(text = { JobText("افزودن دستی") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { menuOpen = false; manual = true })
                                 DropdownMenuItem(text = { JobText("وضعیت منابع") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; diagnostics = true })
                                 DropdownMenuItem(text = { JobText("عیب‌یابی شبکه") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; networkDiagnostics = true })
@@ -325,7 +327,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     CompanyRuleButton(companyRules.rule(name)) { companyRuleEdit = name }
-                                    Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

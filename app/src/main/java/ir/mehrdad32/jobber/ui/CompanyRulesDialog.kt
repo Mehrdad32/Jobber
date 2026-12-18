@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,7 +27,7 @@ internal fun CompanyRuleButton(rule: CompanyRule, onClick: () -> Unit) {
         Icon(when (rule) {
             CompanyRule.WHITE -> Icons.Default.Star
             CompanyRule.BLACK -> Icons.Default.Close
-            CompanyRule.NEUTRAL -> Icons.Default.List
+            CompanyRule.NEUTRAL -> Icons.AutoMirrored.Filled.List
         }, contentDescription = "وضعیت شرکت: ${rule.fa}، تغییر وضعیت", tint = color)
     }
 }

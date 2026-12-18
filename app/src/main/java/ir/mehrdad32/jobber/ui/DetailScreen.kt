@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -55,7 +56,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
     Scaffold(containerColor = c.background, topBar = {
         TopAppBar(title = { JobText("جزئیات فرصت", style = MaterialTheme.typography.titleMedium) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background),
-            navigationIcon = { IconButton(onClick = back) { Icon(Icons.Default.KeyboardArrowRight, "بازگشت") } },
+            navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "بازگشت") } },
             actions = {
                 IconButton(onClick = bookmark) { Icon(if (job.bookmarked) Icons.Default.Star else Icons.Default.FavoriteBorder,
                     if (job.bookmarked) "حذف ذخیره" else "ذخیره", tint = if (job.bookmarked) c.primary else c.onSurfaceVariant) }
