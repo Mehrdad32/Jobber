@@ -1,6 +1,6 @@
 # Jobber
 
-Android job radar and application tracker, v1.0.0-rc1. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
+Android job radar and application tracker, v1.0.0. Kotlin / Compose / Room / DataStore / OkHttp. No account or intermediary server. Android 8+.
 
 ## Local build
 JDK 17, Android SDK 35. Myket Maven mirror is preferred. Windows:
@@ -89,10 +89,13 @@ Reports now has its own bottom navigation tab between Radar and Applications. Us
 ## v1.0.0-rc1
 The launcher, app bar, reminders and reports use Jobber. Expand the radar panel for the current result count, active view filter and hidden-company details. The source chips remain accessible when collapsed.
 
-### Device checks before 1.0
+### Device regression checklist
 - [ ] Upgrade using the existing signing key. Confirm the launcher and header show Jobber and saved jobs, applications, rules and reminders survive.
 - [ ] Collapse the radar panel. Check that the source chips follow the refresh panel with no separate heading or company summary. Expand it and verify counts after switching source and searching. Open both filter controls.
 - [ ] Check blacklist and whitelist-only filtering with known companies, then restore the original settings.
 - [ ] Scan enabled providers, open a listing and its company website, and check saved jobs and application history.
 - [ ] Switch away from Reports and back. Verify the period, source, section and scroll position persist. Check the shared text.
 - [ ] Run the two-minute notification test with the screen locked. Check a real reminder opens the right listing.
+
+## v1.0.0
+First stable version for everyday use. Includes the independent reports tab, compact expandable radar summary, Jobber branding, in-process Kotlin compilation and updated directional icons. The maintainer confirmed the previous release candidate builds without errors. See [release notes](docs/releases/v1.0.0.md) for highlights and known limits. The release includes source; build with the same signing key as the installed app when upgrading. Continue device regression checks during normal use.

@@ -1,0 +1,34 @@
+name: Publish Jobber 1.0.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-1.0.0.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-jobber-1.0.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          grep -F 'versionName = "1.0.0"' app/build.gradle.kts
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo "Release v1.0.0 already exists; leaving it unchanged."
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v1.0.0 >/dev/null 2>&1; then
+            echo "Tag v1.0.0 already exists; refusing to change it."
+            exit 1
+          fi
+          gh release create v1.0.0 --target "$GITHUB_SHA" --title "Jobber 1.0.0" --notes-file docs/releases/v1.0.0.md --latest
