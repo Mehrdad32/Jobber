@@ -19,6 +19,6 @@ jobs:
       - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Jobber-v0.8.0-debug
+          name: Jobber-v0.9.0-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

@@ -18,6 +18,11 @@ import ir.mehrdad32.jobber.ui.JobberApp
 
 class MainActivity : ComponentActivity() {
     private var incoming by mutableStateOf<String?>(null)
+    private var reminderIncoming by mutableStateOf<String?>(null)
+    override fun onResume() {
+        super.onResume()
+        ir.mehrdad32.jobber.data.ReminderStore.get(this).schedule()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -27,6 +32,7 @@ class MainActivity : ComponentActivity() {
             val vm: JobberViewModel = viewModel()
             val context = LocalContext.current
             JobberApp(vm, incoming, { incoming = null },
+                reminderIncoming = reminderIncoming, consumeReminder = { reminderIncoming = null },
                 open = { url ->
                     if (Uri.parse(url).scheme in listOf("http", "https")) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -62,6 +68,9 @@ class MainActivity : ComponentActivity() {
         accept(intent)
     }
     private fun accept(intent: Intent?) {
+        if (intent?.action == ir.mehrdad32.jobber.data.ReminderStore.ACTION_OPEN) {
+            reminderIncoming = intent.data?.lastPathSegment
+        }
         if (intent?.action == Intent.ACTION_SEND) {
             incoming = Regex("https?://[^\\s]+").find(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())?.value
         }

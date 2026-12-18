@@ -1,6 +1,10 @@
 package ir.mehrdad32.jobber.ui
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.res.painterResource
@@ -41,8 +45,35 @@ private fun stage(value: String) = ApplicationStage.entries.firstOrNull { it.nam
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Unit,
-              open: (String) -> Unit, share: (String) -> Unit, askChatGPT: (String) -> Unit) {
+              open: (String) -> Unit, share: (String) -> Unit, askChatGPT: (String) -> Unit,
+              reminderIncoming: String? = null, consumeReminder: () -> Unit = {}) {
     val jobs by vm.jobs.collectAsStateWithLifecycle()
+    val reminders by vm.reminderStore.state.collectAsStateWithLifecycle()
+    val reminderMap = reminders.associateBy { it.jobKey }
+    var reminderHub by rememberSaveable { mutableStateOf(false) }
+    var reminderEdit by rememberSaveable { mutableStateOf<String?>(null) }
+    var notificationAllowed by remember { mutableStateOf(vm.reminderStore.canNotify()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationAllowed = vm.reminderStore.canNotify(); vm.reminderStore.schedule()
+    }
+    fun requestReminderPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            runCatching { context.startActivity(intent) }
+        }
+    }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) notificationAllowed = vm.reminderStore.canNotify()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val applications by vm.applications.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
@@ -90,6 +121,12 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snack.showSnackbar(it); vm.clearMessage() } }
     LaunchedEffect(incoming) { if (incoming != null) manual = true }
+    LaunchedEffect(reminderIncoming, jobs) {
+        val target = reminderIncoming
+        if (target != null && jobs.any { it.key == target }) {
+            detailKey = target; reminderHub = true; consumeReminder()
+        }
+    }
     val appMap = applications.associateBy { it.jobKey }
     val detailRow = jobs.firstOrNull { it.key == detailKey }
     LaunchedEffect(detailRow?.key) { detailRow?.let { vm.loadDetails(it) } }
@@ -119,6 +156,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     shareText = { text -> share(text) }, askChatGPT = askChatGPT,
                     geo = geo, estimate = resolver.resolve(row.job()), mapLocation = { mapJob(row) }, config = config,
                     companyRule = companyRules.rule(row.company), editCompanyRule = { companyRuleEdit = row.company },
+                    reminder = reminderMap[row.key], editReminder = { reminderEdit = row.key },
                     back = { detailKey = null }, reload = { vm.loadDetails(row) },
                     bookmark = { vm.bookmark(row) }, apply = { selected = row.key },
                     open = { vm.originalClicked(row); open(row.url) }, share = { share("${row.title}\n${row.company}\n${row.url}") })
@@ -148,6 +186,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 DropdownMenuItem(text = { JobText("وضعیت منابع") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; diagnostics = true })
                                 DropdownMenuItem(text = { JobText("عیب‌یابی شبکه") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; networkDiagnostics = true })
                                 DropdownMenuItem(text = { JobText("لیست سفید و سیاه شرکت‌ها") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuOpen = false; companyRulesOpen = true })
+                                DropdownMenuItem(text = { JobText("یادآوری‌ها") }, leadingIcon = { Icon(painterResource(ir.mehrdad32.jobber.R.drawable.ic_reminder_notification), null) }, onClick = { menuOpen = false; reminderHub = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
                             }
                         }
@@ -192,6 +231,9 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                             JobText("جست‌وجو: $query", Modifier.weight(1f).clickable { searchOpen = true }, style = MaterialTheme.typography.labelMedium)
                             IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "پاک کردن جست‌وجو") }
                         }
+                    }
+                    if (tab == 1) item(key = "header:reminders") {
+                        OutlinedButton(onClick = { reminderHub = true }, modifier = Modifier.fillMaxWidth()) { JobText("یادآوری‌ها · ${reminders.size} مورد") }
                     }
                     if (tab == 0 && (companyHiddenCount > 0 || companyRules.whiteOnly)) item(key = "header:companyRules") {
                         TextButton(onClick = { companyRulesOpen = true }) {
@@ -280,6 +322,15 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                     geoPick = null
                 }, remove = remove)
             }
+            if (reminderHub) ReminderHub(reminders, config.jalali, notificationAllowed, requestReminderPermission = { requestReminderPermission() },
+                close = { reminderHub = false },
+                open = { key -> if (jobs.any { it.key == key }) { detailKey = key; reminderHub = false } },
+                edit = { key -> reminderEdit = key }, remove = vm::removeReminder)
+            reminderEdit?.let { key -> jobs.firstOrNull { it.key == key }?.let { row ->
+                ReminderEditor(row, reminderMap[key], config.jalali, close = { reminderEdit = null },
+                    save = { value -> vm.saveReminder(value); reminderEdit = null },
+                    remove = { vm.removeReminder(key); reminderEdit = null })
+            } }
             if (companyRulesOpen) CompanyRulesDialog(companyRules, close = { companyRulesOpen = false },
                 setWhiteOnly = vm::setCompanyWhiteOnly, edit = { companyRuleEdit = it })
             companyRuleEdit?.let { name ->
@@ -313,7 +364,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                 vm.manual(title, company, url); manual = false; consumeIncoming(); tab = 2; query = ""
             }
             selected?.let { key -> jobs.firstOrNull { it.key == key }?.let { job ->
-                ApplicationDialog(job, appMap[key], events.filter { it.jobKey == key }, config.jalali, { selected = null }) { status, note, at ->
+                ApplicationDialog(job, appMap[key], events.filter { it.jobKey == key }, config.jalali, { selected = null }, reminderMap[key], { selected = null; reminderEdit = key }) { status, note, at ->
                     vm.record(key, status, note, at); selected = null
                 }
             } }
@@ -569,7 +620,7 @@ internal fun workLabel(job: JobRow): String =
         dismissButton = { TextButton(onClick = close) { JobText("لغو") } })
 }
 @Composable private fun ApplicationDialog(job: JobRow, app: ApplicationRow?, events: List<EventRow>,
-    jalali: Boolean, close: () -> Unit, save: (ApplicationStage, String, Long) -> Unit) {
+    jalali: Boolean, close: () -> Unit, reminder: JobReminder?, editReminder: () -> Unit, save: (ApplicationStage, String, Long) -> Unit) {
     var status by remember(job.key, app?.stage) { mutableStateOf(ApplicationStage.entries.firstOrNull { it.name == app?.stage } ?: ApplicationStage.APPLIED) }
     var note by remember(job.key) { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
@@ -614,6 +665,9 @@ internal fun workLabel(job: JobRow): String =
             }
             OutlinedTextField(note, { note = it }, textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
                 visualTransformation = PersianDigitTransformation, label = { JobText("یادداشت این مرحله") }, minLines = 2)
+            OutlinedButton(onClick = editReminder, modifier = Modifier.fillMaxWidth()) {
+                JobText(reminder?.let { "${it.kind.fa} · ${JobDates.format(it.at, jalali)}" } ?: "تنظیم یادآوری")
+            }
             if (events.isNotEmpty()) JobText("تاریخچه درخواست", style = MaterialTheme.typography.titleMedium)
             events.forEach { event ->
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,

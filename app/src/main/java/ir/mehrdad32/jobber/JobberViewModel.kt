@@ -21,6 +21,9 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = db.dao()
     private val settings = SettingsStore(app)
     internal val geoStore = GeoStore(app)
+    internal val reminderStore = ReminderStore.get(app)
+    internal fun saveReminder(value: JobReminder) = write { reminderStore.save(value) }
+    internal fun removeReminder(key: String) = write { reminderStore.remove(key) }
     private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider(), QueraProvider())
     internal val networkEvents = NetworkDiagnostics.events
     internal val diagnosticSources = providers.map { it.source }

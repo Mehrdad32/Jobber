@@ -37,6 +37,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
     translate: () -> Unit, shareText: (String) -> Unit, askChatGPT: (String) -> Unit,
     geo: GeoState, estimate: GeoEstimate?, mapLocation: () -> Unit, config: SearchConfig,
     companyRule: CompanyRule, editCompanyRule: () -> Unit,
+    reminder: JobReminder?, editReminder: () -> Unit,
     back: () -> Unit, reload: () -> Unit, bookmark: () -> Unit,
     apply: () -> Unit, open: () -> Unit, share: () -> Unit) {
     val state = detail.takeIf { it.key == job.key }
@@ -58,6 +59,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
             actions = {
                 IconButton(onClick = bookmark) { Icon(if (job.bookmarked) Icons.Default.Star else Icons.Default.FavoriteBorder,
                     if (job.bookmarked) "حذف ذخیره" else "ذخیره", tint = if (job.bookmarked) c.primary else c.onSurfaceVariant) }
+                IconButton(onClick = editReminder) { Icon(painterResource(R.drawable.ic_reminder_notification), "یادآوری", tint = if (reminder != null) c.primary else c.onSurfaceVariant) }
                 IconButton(onClick = share) { Icon(Icons.Default.Share, "اشتراک‌گذاری") }
             })
     }, bottomBar = {
@@ -95,6 +97,9 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                             JobText(if (job.posted.isBlank()) "انتشار نامشخص" else "انتشار: ${JobDates.posted(job.posted, jalali)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                             deadline?.let { JobText(it, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant) }
                         }
+                    }
+                    if (reminder != null) TextButton(onClick = editReminder) {
+                        JobText("${reminder.kind.fa} · ${JobDates.format(reminder.at, jalali)}", color = c.primary)
                     }
                     if (job.expired) MetaChip("منقضی")
                     app?.let { ApplicationChip(it.stage) }
