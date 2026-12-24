@@ -1,7 +1,6 @@
 package ir.mehrdad32.jobber.domain
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 
 data class SearchReport(val keyword: String, val fetched: Int, val total: Int?, val error: String?, val partial: Boolean, val source: String = "jobvision",
     val matched: Int = 0, val rejected: Map<String, Int> = emptyMap())
@@ -48,7 +47,6 @@ class SearchEngine(private val provider: JobProvider) {
                         warnings.add("Repeated page: no new job IDs")
                         break
                     }
-                    delay(200)
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -60,7 +58,6 @@ class SearchEngine(private val provider: JobProvider) {
                 terms.drop(i + 1).forEach { reports += SearchReport(it, 0, null, "Skipped after upstream block", true, provider.source) }
                 break
             }
-            delay(180)
         }
         return SearchOutcome(results.values.toList(), reports)
     }
