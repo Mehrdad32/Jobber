@@ -72,7 +72,7 @@ internal fun NetworkDiagnosticsDialog(vm: JobberViewModel, scanBusy: Boolean, cl
                     items(visible.asReversed()) { event ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             HorizontalDivider()
-                            JobText("${time(event.timestamp)} · ${sourceLabel(event.source)} · ${event.stage}",
+                            JobText("${time(event.timestamp)} · ${if (event.source == "scan") "خلاصه پایش" else sourceLabel(event.source)} · ${event.stage}",
                                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, localizeDigits = false)
                             JobText(event.summary + (event.durationMs?.let { " · $it ms" } ?: ""), localizeDigits = false)
                             event.endpoint?.let { JobText(it, style = MaterialTheme.typography.bodySmall, localizeDigits = false) }
