@@ -28,7 +28,7 @@ import java.util.Locale
 internal fun NetworkDiagnosticsDialog(vm: JobberViewModel, scanBusy: Boolean, close: () -> Unit, share: (String) -> Unit) {
     val events by vm.networkEvents.collectAsStateWithLifecycle()
     val busy by vm.probeSource.collectAsStateWithLifecycle()
-    var selected by rememberSaveable { mutableStateOf("quera") }
+    var selected by rememberSaveable { mutableStateOf("scan") }
     val visible = events.filter { selected == "all" || it.source == selected }
     val date = remember { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
     fun time(value: Long) = date.format(Date(value))
@@ -53,10 +53,10 @@ internal fun NetworkDiagnosticsDialog(vm: JobberViewModel, scanBusy: Boolean, cl
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (vm.diagnosticSources + "all").forEach { id ->
                         FilterChip(selected = selected == id, onClick = { selected = id },
-                            label = { JobText(if (id == "all") "همه" else sourceLabel(id)) })
+                            label = { JobText(when (id) { "all" -> "همه"; "scan" -> "خلاصه پایش"; else -> sourceLabel(id) }) })
                     }
                 }
-                Button(onClick = { vm.probeProvider(selected) }, enabled = selected != "all" && busy == null && !scanBusy,
+                Button(onClick = { vm.probeProvider(selected) }, enabled = selected != "all" && selected != "scan" && busy == null && !scanBusy,
                     modifier = Modifier.fillMaxWidth()) { JobText("تست لیست و جزئیات") }
                 if (busy != null) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
