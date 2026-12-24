@@ -31,7 +31,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     internal fun removeReminder(key: String) = write { reminderStore.remove(key) }
     private val providers = listOf(JobVisionProvider(), IranTalentProvider(), JobinjaProvider(), QueraProvider())
     internal val networkEvents = NetworkDiagnostics.events
-    internal val diagnosticSources = providers.map { it.source }
+    internal val diagnosticSources = providers.map { it.source } + "scan"
     private val _probeSource = MutableStateFlow<String?>(null)
     internal val probeSource = _probeSource.asStateFlow()
 
