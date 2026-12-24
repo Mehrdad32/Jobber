@@ -8,8 +8,13 @@ import ir.mehrdad32.jobber.data.*
 import ir.mehrdad32.jobber.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job as CoroutineJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.supervisorScope
 import java.util.UUID
 
 data class ScanState(val busy: Boolean = false, val message: String = "هنوز پایش انجام نشده",
@@ -175,21 +180,51 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
                         (it.source == "quera" && c.queraEnabled)
                 }
                 require(enabled.isNotEmpty()) { "حداقل یک منبع فعال کنید" }
-                val all = mutableListOf<Pair<String, SearchOutcome>>()
-                for (p in enabled) {
-                    val result = SearchEngine(p).scan(c) { index, count, term ->
-                        _scan.value = _scan.value.copy(message = "${sourceLabel(p.source)} · $index از $count · $term")
-                    }
-                    result.reports.forEach { report ->
-                        val rejected = report.rejected.entries.joinToString(", ") { "${it.key}=${it.value}" }.ifBlank { "-" }
-                        val mode = if (p.usesServerKeywordSearch) "server" else "local"
-                        NetworkDiagnostics.record(p.source, "SCAN", "Mode=$mode · Fetched=${report.fetched} · matched=${report.matched} · total=${report.total ?: "?"} · rejected=$rejected · partial=${report.partial} · error=${report.error != null}")
-                    }
-                    all += p.source to result
+                val scanStartedAt = System.nanoTime()
+                NetworkDiagnostics.record("scan", "START", "EnabledSources=${enabled.size} · MaxConcurrency=3 · PagesPerSource=${c.pages.coerceIn(1, 5)}")
+                val sourceGate = Semaphore(3)
+                val all = supervisorScope {
+                    enabled.map { p ->
+                        async {
+                            sourceGate.withPermit {
+                                val sourceStartedAt = System.nanoTime()
+                                NetworkDiagnostics.record(p.source, "SCAN_START", "Search started")
+                                try {
+                                    val result = SearchEngine(p).scan(c) { index, count, term ->
+                                        _scan.value = _scan.value.copy(message = "${sourceLabel(p.source)} · $index از $count · $term")
+                                    }
+                                    result.reports.forEach { report ->
+                                        val rejected = report.rejected.entries.joinToString(", ") { "${it.key}=${it.value}" }.ifBlank { "-" }
+                                        val mode = if (p.usesServerKeywordSearch) "server" else "local"
+                                        NetworkDiagnostics.record(p.source, "SCAN", "Mode=$mode · Fetched=${report.fetched} · matched=${report.matched} · total=${report.total ?: "?"} · rejected=$rejected · partial=${report.partial} · error=${report.error != null}")
+                                    }
+                                    val sourceElapsed = (System.nanoTime() - sourceStartedAt) / 1_000_000L
+                                    NetworkDiagnostics.record(p.source, "SCAN_DONE", "Elapsed=${sourceElapsed}ms · Terms=${result.reports.size} · Jobs=${result.jobs.size} · Failed=${result.failed} · Partial=${result.partial}", durationMs = sourceElapsed)
+                                    p.source to result
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    val sourceElapsed = (System.nanoTime() - sourceStartedAt) / 1_000_000L
+                                    NetworkDiagnostics.failure(p.source, "SCAN", e)
+                                    NetworkDiagnostics.record(p.source, "SCAN_DONE", "Elapsed=${sourceElapsed}ms · Failed=true", durationMs = sourceElapsed)
+                                    p.source to SearchOutcome(emptyList(), listOf(
+                                        SearchReport("", 0, null, e.message ?: e.javaClass.simpleName, true, p.source)
+                                    ))
+                                }
+                            }
+                        }
+                    }.awaitAll()
                 }
                 val outcome = SearchOutcome(all.flatMap { it.second.jobs }.distinctBy { it.key }, all.flatMap { it.second.reports })
                 val now = System.currentTimeMillis()
+                val cacheStartedAt = System.nanoTime()
                 dao.cache(outcome.jobs.map { JobRow.from(it, now) })
+                val cacheElapsed = (System.nanoTime() - cacheStartedAt) / 1_000_000L
+                val totalElapsed = (System.nanoTime() - scanStartedAt) / 1_000_000L
+                val successfulSources = all.count { (_, result) -> result.reports.isNotEmpty() && result.reports.any { it.error == null } }
+                NetworkDiagnostics.record("scan", "SUMMARY",
+                    "Elapsed=${totalElapsed}ms · Sources=${enabled.size} · SourcesWithResultsOrSuccess=${successfulSources} · Jobs=${outcome.jobs.size} · Reports=${outcome.reports.size} · DbCache=${cacheElapsed}ms",
+                    durationMs = totalElapsed)
                 // Publish one consistent per-source snapshot only after the Room transaction.
                 val snapshot = all.fold(_scan.value.snapshot) { previous, (source, result) ->
                     previous.afterScan(source, result)
