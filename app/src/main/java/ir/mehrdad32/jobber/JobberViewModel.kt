@@ -181,7 +181,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 require(enabled.isNotEmpty()) { "حداقل یک منبع فعال کنید" }
                 val scanStartedAt = System.nanoTime()
-                NetworkDiagnostics.record("scan", "START", "EnabledSources=${enabled.size} · MaxConcurrency=3 · PagesPerSource=${c.pages.coerceIn(1, 5)}")
+                NetworkDiagnostics.record("scan", "START", "EnabledSources=${enabled.size} · SourceIds=${enabled.joinToString(",") { it.source }} · MaxConcurrency=3 · PagesPerSource=${c.pages.coerceIn(1, 5)}")
                 val sourceGate = Semaphore(3)
                 val all = supervisorScope {
                     enabled.map { p ->
@@ -223,7 +223,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
                 val totalElapsed = (System.nanoTime() - scanStartedAt) / 1_000_000L
                 val successfulSources = all.count { (_, result) -> result.reports.isNotEmpty() && result.reports.any { it.error == null } }
                 NetworkDiagnostics.record("scan", "SUMMARY",
-                    "Elapsed=${totalElapsed}ms · Sources=${enabled.size} · SourcesWithResultsOrSuccess=${successfulSources} · Jobs=${outcome.jobs.size} · Reports=${outcome.reports.size} · DbCache=${cacheElapsed}ms",
+                    "Elapsed=${totalElapsed}ms · EnabledSources=${enabled.size} · CompletedSources=${successfulSources} · SourceIds=${enabled.joinToString(",") { it.source }} · Jobs=${outcome.jobs.size} · Reports=${outcome.reports.size} · DbCache=${cacheElapsed}ms",
                     durationMs = totalElapsed)
                 // Publish one consistent per-source snapshot only after the Room transaction.
                 val snapshot = all.fold(_scan.value.snapshot) { previous, (source, result) ->
