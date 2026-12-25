@@ -97,7 +97,7 @@ internal fun parseJobinjaDetails(doc: Document): JobDetails {
 
     doc.select(".c-companyHeader__metaItem").forEach { item ->
         val text = item.text().replace(Regex("\\s+"), " ").trim()
-        val founded = Regex("""^ت[اأ]سیس\\s+در\\s*(.+)$""").find(text)?.groupValues?.getOrNull(1)
+        val founded = Regex("""^ت[اأ]سیس\s+در\s*(.+)$""").find(text)?.groupValues?.getOrNull(1)
         if (!founded.isNullOrBlank()) add("سال تأسیس شرکت", founded)
         if (text.contains("نفر")) add("اندازه شرکت", text)
 
@@ -138,7 +138,9 @@ internal fun parseJobinjaDetails(doc: Document): JobDetails {
         companyName = companyName,
         companyDescription = plainHtml(companyDescription)
     )
-} = Regex("/companies/([A-Za-z0-9][A-Za-z0-9_.-]*)/jobs/([A-Za-z0-9]{3,12})(?![A-Za-z0-9])")
+}
+
+private val jobPath = Regex("/companies/([A-Za-z0-9][A-Za-z0-9_.-]*)/jobs/([A-Za-z0-9]{3,12})(?![A-Za-z0-9])")
 
 internal fun parseJobinja(doc: Document): JobPage {
     val countText = doc.selectFirst(".c-jobSearchState__numberOfResultsEcho")?.text()?.asciiDigits().orEmpty()
