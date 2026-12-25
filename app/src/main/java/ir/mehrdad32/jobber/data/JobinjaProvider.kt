@@ -83,8 +83,10 @@ internal fun parseJobinjaDetails(doc: Document): JobDetails {
     // Both the primary facts and the requirements list use c-infoBox items.
     doc.select("ul.c-infoBox li.c-infoBox__item").forEach { row ->
         val label = row.selectFirst(".c-infoBox__itemTitle")?.text().orEmpty().trim()
-        val value = row.selectFirst(".tags")?.text()
-            ?: row.text().removePrefix(label)
+        val value = row.selectFirst(".tags")?.let { tags ->
+            val values = tags.children().map { it.text().trim() }.filter { it.isNotBlank() }
+            if (values.isEmpty()) tags.text() else values.joinToString("، ")
+        } ?: row.text().removePrefix(label)
         add(label, value)
     }
 
