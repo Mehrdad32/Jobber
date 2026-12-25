@@ -12,7 +12,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-internal fun plainHtml(r : JobProvider {
+class IranTalentProvider : JobProvider {
     override val source = "irantalent"
     private val client = OkHttpClient.Builder().addInterceptor(NetworkDiagnostics.interceptor(source)).connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
