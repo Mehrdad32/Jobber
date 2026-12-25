@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import ir.mehrdad32.jobber.BuildConfig
 import ir.mehrdad32.jobber.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,6 +131,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var radarViewOpen by rememberSaveable { mutableStateOf(false) }
     var radarExpanded by rememberSaveable { mutableStateOf(false) }
     var sourceFilter by rememberSaveable { mutableStateOf("all") }
@@ -239,6 +241,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                                 DropdownMenuItem(text = { JobText("یادآوری‌ها") }, leadingIcon = { Icon(painterResource(ir.mehrdad32.jobber.R.drawable.ic_reminder_notification), null) }, onClick = { menuOpen = false; reminderHub = true })
                                 DropdownMenuItem(text = { JobText("سلامت یادآوری‌ها") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menuOpen = false; reminderHealthOpen = true })
                                 DropdownMenuItem(text = { JobText("تنظیمات") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuOpen = false; settings = true })
+                                DropdownMenuItem(text = { JobText("درباره جابر · ${BuildConfig.VERSION_NAME}") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menuOpen = false; aboutOpen = true })
                             }
                         }
                     }) },
@@ -377,6 +380,14 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
             }
             if (settings) SettingsDialog(config, { settings = false }, { vm.save(it); settings = false },
                 openGeo = { settings = false; geoSettings = true })
+            if (aboutOpen) AlertDialog(onDismissRequest = { aboutOpen = false },
+                title = { JobText("درباره جابر") },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    JobText("نسخه ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+                    JobText("شماره ساخت: ${BuildConfig.VERSION_CODE}", style = MaterialTheme.typography.bodyMedium)
+                    JobText("Mehrdad32", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } },
+                confirmButton = { TextButton(onClick = { aboutOpen = false }) { JobText("بستن") } })
             if (geoSettings && geoPick == null) GeoSettingsDialog(geo, { geoSettings = false }, { geoPick = it },
                 { vm.geoStore.setHome(null) }, { vm.geoStore.removeMapping(it) }) { factor, green, yellow ->
                     vm.geoStore.configure(factor, green, yellow); geoSettings = false
