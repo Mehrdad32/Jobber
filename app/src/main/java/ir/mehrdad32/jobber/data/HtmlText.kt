@@ -14,7 +14,7 @@ internal fun plainHtml(value: String): String {
 
     fun appendNode(node: org.jsoup.nodes.Node) {
         when (node) {
-            is org.jsoup.nodes.TextNode -> output.append(node.wholeText())
+            is org.jsoup.nodes.TextNode -> output.append(node.getWholeText())
             is org.jsoup.nodes.Element -> {
                 val tag = node.normalName()
                 if (tag == "br") {
