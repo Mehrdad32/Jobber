@@ -7,6 +7,7 @@ import androidx.room.Room
 import ir.mehrdad32.jobber.data.*
 import ir.mehrdad32.jobber.domain.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job as CoroutineJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -138,6 +139,20 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
     private val radarStore = RadarSnapshotStore(app)
     private val _scan = MutableStateFlow(ScanState(snapshot = radarStore.load()))
     val scan = _scan.asStateFlow()
+    private val listInputs = combine(jobs, applications, config, radarView, companyRules) {
+            currentJobs, currentApplications, currentConfig, currentRadarView, currentCompanyRules ->
+        JobberListInputs(currentJobs, currentApplications, currentConfig, currentRadarView, currentCompanyRules)
+    }
+    val listState = combine(
+        listInputs,
+        geoStore.state,
+        scan.map { it.snapshot }.distinctUntilChanged()
+    ) { inputs, geo, snapshot ->
+        buildJobberListState(inputs, snapshot, geo)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), JobberListState())
+
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
     private var running: CoroutineJob? = null
