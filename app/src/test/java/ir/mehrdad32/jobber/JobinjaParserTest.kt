@@ -2,6 +2,7 @@ package ir.mehrdad32.jobber
 
 import ir.mehrdad32.jobber.data.parseJobinja
 import ir.mehrdad32.jobber.data.parseJobinjaDetails
+import ir.mehrdad32.jobber.data.plainHtml
 import ir.mehrdad32.jobber.domain.needsEnglishTranslation
 import org.jsoup.Jsoup
 import org.junit.Assert.*
@@ -97,6 +98,12 @@ class JobinjaParserTest {
         assertEquals("کارشناسی", fields["حداقل مدرک تحصیلی"])
         assertEquals("شرح شغل نمونه", details.description)
         assertEquals("معرفی شرکت اسنپ فود", details.companyDescription)
+    }
+
+
+    @Test fun convertsHtmlToReadableTextWithoutAndroidFramework() {
+        val text = plainHtml("<p>خط اول</p><p>خط دوم</p><ul><li>مورد اول</li><li>مورد دوم</li></ul>")
+        assertEquals("خط اول\nخط دوم\n• مورد اول\n• مورد دوم", text)
     }
 
 }
