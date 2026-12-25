@@ -11,8 +11,8 @@ android {
         applicationId = "ir.mehrdad32.jobber"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.0.5"
+        versionCode = 32
+        versionName = "1.0.6"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
