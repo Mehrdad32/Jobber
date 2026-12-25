@@ -68,15 +68,15 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = open, enabled = job.url.isNotBlank(), modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)) { JobText("آگهی اصلی") }
-                Button(onClick = apply, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                    shape = RoundedCornerShape(16.dp)) { JobText("آگهی اصلی") }
+                Button(onClick = apply, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
                     JobText(if (app == null) "ثبت درخواست" else "پیگیری درخواست")
                 }
             }
         }
     }) { inset ->
-        LazyColumn(Modifier.fillMaxSize().padding(inset), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(inset), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "summary") {
                 DetailCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,10 +206,14 @@ private fun Fact(label: String, value: String, modifier: Modifier = Modifier, ba
 
 @Composable
 private fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
     }
 }
 
