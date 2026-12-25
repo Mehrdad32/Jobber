@@ -143,7 +143,7 @@ class JobberViewModel(app: Application) : AndroidViewModel(app) {
             currentJobs, currentApplications, currentConfig, currentRadarView, currentCompanyRules ->
         JobberListInputs(currentJobs, currentApplications, currentConfig, currentRadarView, currentCompanyRules)
     }
-    val listState = combine(
+    internal val listState = combine(
         listInputs,
         geoStore.state,
         scan.map { it.snapshot }.distinctUntilChanged()
