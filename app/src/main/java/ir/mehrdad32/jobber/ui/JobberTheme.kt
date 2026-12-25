@@ -2,7 +2,11 @@ package ir.mehrdad32.jobber.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
@@ -11,73 +15,126 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.mehrdad32.jobber.R
 
+private val JobberIndigo = Color(0xFF4F46E5)
+private val JobberIndigoSoft = Color(0xFFE0E7FF)
+private val JobberEmerald = Color(0xFF059669)
+private val JobberEmeraldSoft = Color(0xFFD1FAE5)
+private val JobberTeal = Color(0xFF0F9F9A)
+
 private val light = lightColorScheme(
-    primary = Color(0xFF006B58), onPrimary = Color.White,
-    primaryContainer = Color(0xFFD8F4E9), onPrimaryContainer = Color(0xFF004D3E),
-    inversePrimary = Color(0xFF70DDBC),
-    secondary = Color(0xFF46655D), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE0EEE8), onSecondaryContainer = Color(0xFF28463E),
-    tertiary = Color(0xFF536971), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE4EDF0), onTertiaryContainer = Color(0xFF29444D),
-    background = Color(0xFFF4F7F6), onBackground = Color(0xFF172823),
-    surface = Color(0xFFFFFFFF), onSurface = Color(0xFF182A25),
-    surfaceVariant = Color(0xFFE7EEEA), onSurfaceVariant = Color(0xFF50645D),
-    surfaceTint = Color(0xFF006B58),
-    surfaceDim = Color(0xFFDCE6E0), surfaceBright = Color.White,
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF7FAF8),
-    surfaceContainer = Color(0xFFEFF4F1), surfaceContainerHigh = Color(0xFFE6EEEA),
-    surfaceContainerHighest = Color(0xFFDDE8E2),
-    outline = Color(0xFF7E9189), outlineVariant = Color(0xFFDCE6E0),
-    inverseSurface = Color(0xFF283B35), inverseOnSurface = Color(0xFFEAF4EF),
-    error = Color(0xFFB3261E), onError = Color.White,
-    errorContainer = Color(0xFFFFE2DE), onErrorContainer = Color(0xFF761D16)
+    primary = JobberIndigo,
+    onPrimary = Color.White,
+    primaryContainer = JobberIndigoSoft,
+    onPrimaryContainer = Color(0xFF26206F),
+    inversePrimary = Color(0xFFB7B6FF),
+    secondary = JobberEmerald,
+    onSecondary = Color.White,
+    secondaryContainer = JobberEmeraldSoft,
+    onSecondaryContainer = Color(0xFF064E3B),
+    tertiary = JobberTeal,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFCCFBF1),
+    onTertiaryContainer = Color(0xFF134E4A),
+    background = Color(0xFFF5F6FB),
+    onBackground = Color(0xFF171A2C),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF202338),
+    surfaceVariant = Color(0xFFEEF0F8),
+    onSurfaceVariant = Color(0xFF62677E),
+    surfaceTint = JobberIndigo,
+    surfaceDim = Color(0xFFDDE1EF),
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFAFAFE),
+    surfaceContainer = Color(0xFFF1F2F9),
+    surfaceContainerHigh = Color(0xFFE9EAF4),
+    surfaceContainerHighest = Color(0xFFDFE1EE),
+    outline = Color(0xFF9297AC),
+    outlineVariant = Color(0xFFE2E4EF),
+    inverseSurface = Color(0xFF292C42),
+    inverseOnSurface = Color(0xFFF4F3FC),
+    error = Color(0xFFB42335),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE4E7),
+    onErrorContainer = Color(0xFF7F1D2D)
 )
+
 private val dark = darkColorScheme(
-    primary = Color(0xFF72E0BC), onPrimary = Color(0xFF00382D),
-    primaryContainer = Color(0xFF183D33), onPrimaryContainer = Color(0xFFADF4DA),
-    inversePrimary = Color(0xFF006B58),
-    secondary = Color(0xFFAACCC1), onSecondary = Color(0xFF16382E),
-    secondaryContainer = Color(0xFF243E37), onSecondaryContainer = Color(0xFFD3EBE2),
-    tertiary = Color(0xFFB0CBD4), onTertiary = Color(0xFF203A43),
-    tertiaryContainer = Color(0xFF273F48), onTertiaryContainer = Color(0xFFD0E9F0),
-    background = Color(0xFF101A20), onBackground = Color(0xFFE8F0EE),
-    surface = Color(0xFF19262D), onSurface = Color(0xFFE8F0EE),
-    surfaceVariant = Color(0xFF293A40), onSurfaceVariant = Color(0xFFB5C7C4),
-    surfaceTint = Color(0xFF72E0BC),
-    surfaceDim = Color(0xFF101A20), surfaceBright = Color(0xFF34454B),
-    surfaceContainerLowest = Color(0xFF0D161B), surfaceContainerLow = Color(0xFF152127),
-    surfaceContainer = Color(0xFF19262D), surfaceContainerHigh = Color(0xFF223139),
-    surfaceContainerHighest = Color(0xFF2C3D44),
-    outline = Color(0xFF819590), outlineVariant = Color(0xFF34464A),
-    inverseSurface = Color(0xFFE4EFEB), inverseOnSurface = Color(0xFF243630),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF592C2B), onErrorContainer = Color(0xFFFFDAD6)
+    primary = Color(0xFFB8B8FF),
+    onPrimary = Color(0xFF24206B),
+    primaryContainer = Color(0xFF38358A),
+    onPrimaryContainer = Color(0xFFE2E1FF),
+    inversePrimary = JobberIndigo,
+    secondary = Color(0xFF6EE7B7),
+    onSecondary = Color(0xFF064E3B),
+    secondaryContainer = Color(0xFF145C49),
+    onSecondaryContainer = Color(0xFFA7F3D0),
+    tertiary = Color(0xFF5EEAD4),
+    onTertiary = Color(0xFF064E4B),
+    tertiaryContainer = Color(0xFF115E59),
+    onTertiaryContainer = Color(0xFF99F6E4),
+    background = Color(0xFF101322),
+    onBackground = Color(0xFFE9EAF6),
+    surface = Color(0xFF191D30),
+    onSurface = Color(0xFFE9EAF6),
+    surfaceVariant = Color(0xFF292E45),
+    onSurfaceVariant = Color(0xFFB5BAD0),
+    surfaceTint = Color(0xFFB8B8FF),
+    surfaceDim = Color(0xFF101322),
+    surfaceBright = Color(0xFF343952),
+    surfaceContainerLowest = Color(0xFF0C0F1C),
+    surfaceContainerLow = Color(0xFF15192A),
+    surfaceContainer = Color(0xFF191D30),
+    surfaceContainerHigh = Color(0xFF232840),
+    surfaceContainerHighest = Color(0xFF2D334D),
+    outline = Color(0xFF858BA6),
+    outlineVariant = Color(0xFF363C58),
+    inverseSurface = Color(0xFFE9EAF6),
+    inverseOnSurface = Color(0xFF292E43),
+    error = Color(0xFFFFB4BD),
+    onError = Color(0xFF69001D),
+    errorContainer = Color(0xFF7F1D35),
+    onErrorContainer = Color(0xFFFFDADF)
 )
-private val vazir = FontFamily(Font(R.font.vazirmatn_regular, FontWeight.Normal),
-    Font(R.font.vazirmatn_bold, FontWeight.Bold))
-private val defaults = Typography()
-private val type = Typography(
-    displayLarge = defaults.displayLarge.copy(fontFamily = vazir),
-    displayMedium = defaults.displayMedium.copy(fontFamily = vazir),
-    displaySmall = defaults.displaySmall.copy(fontFamily = vazir),
-    headlineLarge = defaults.headlineLarge.copy(fontFamily = vazir),
-    headlineMedium = defaults.headlineMedium.copy(fontFamily = vazir),
-    headlineSmall = defaults.headlineSmall.copy(fontFamily = vazir),
-    titleLarge = defaults.titleLarge.copy(fontFamily = vazir, fontWeight = FontWeight.Bold),
-    titleMedium = defaults.titleMedium.copy(fontFamily = vazir, fontWeight = FontWeight.Bold),
-    titleSmall = defaults.titleSmall.copy(fontFamily = vazir, fontWeight = FontWeight.Bold),
-    bodyLarge = defaults.bodyLarge.copy(fontFamily = vazir),
-    bodyMedium = defaults.bodyMedium.copy(fontFamily = vazir),
-    bodySmall = defaults.bodySmall.copy(fontFamily = vazir),
-    labelLarge = defaults.labelLarge.copy(fontFamily = vazir),
-    labelMedium = defaults.labelMedium.copy(fontFamily = vazir),
-    labelSmall = defaults.labelSmall.copy(fontFamily = vazir)
+
+private val vazir = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold)
 )
+
+private val baseTypography = Typography()
+private val jobberTypography = Typography(
+    displayLarge = baseTypography.displayLarge.copy(fontFamily = vazir),
+    displayMedium = baseTypography.displayMedium.copy(fontFamily = vazir),
+    displaySmall = baseTypography.displaySmall.copy(fontFamily = vazir),
+    headlineLarge = baseTypography.headlineLarge.copy(fontFamily = vazir),
+    headlineMedium = baseTypography.headlineMedium.copy(fontFamily = vazir),
+    headlineSmall = baseTypography.headlineSmall.copy(fontFamily = vazir),
+    titleLarge = baseTypography.titleLarge.copy(fontFamily = vazir, fontWeight = FontWeight.Bold),
+    titleMedium = baseTypography.titleMedium.copy(fontFamily = vazir, fontWeight = FontWeight.Bold),
+    titleSmall = baseTypography.titleSmall.copy(fontFamily = vazir, fontWeight = FontWeight.Bold),
+    bodyLarge = baseTypography.bodyLarge.copy(fontFamily = vazir),
+    bodyMedium = baseTypography.bodyMedium.copy(fontFamily = vazir),
+    bodySmall = baseTypography.bodySmall.copy(fontFamily = vazir),
+    labelLarge = baseTypography.labelLarge.copy(fontFamily = vazir),
+    labelMedium = baseTypography.labelMedium.copy(fontFamily = vazir),
+    labelSmall = baseTypography.labelSmall.copy(fontFamily = vazir)
+)
+
+private val jobberShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
 @Composable
 internal fun JobberTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) dark else light,
-        typography = type,
-        shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(28.dp)),
-        content = content)
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) dark else light,
+        typography = jobberTypography,
+        shapes = jobberShapes,
+        content = content
+    )
 }
