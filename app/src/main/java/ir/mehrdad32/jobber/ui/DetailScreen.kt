@@ -46,6 +46,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
     val tr = translation.takeIf { it.key == job.key }
     val translated = tr?.takeIf { it.show }?.result
     val info = state?.result
+    val companyName = info?.companyName?.takeIf { it.isNotBlank() } ?: job.company
     val canTranslate = listOf(job.title, info?.description.orEmpty(), info?.requirements.orEmpty()).any(::needsEnglishTranslation)
     val fields = info?.fields.orEmpty().filterNot { isMissingDisplay(it.second) }
     val hasSalary = job.salaryMin != null || job.salaryMax != null
@@ -82,7 +83,7 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         JobText(translated?.title ?: job.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Column(Modifier.weight(0.65f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            JobText(job.company.ifBlank { "کارفرما نامشخص" }, style = MaterialTheme.typography.labelLarge)
+                            JobText(companyName.ifBlank { "کارفرما نامشخص" }, style = MaterialTheme.typography.labelLarge)
                             SourceChip(job.source)
                             if (job.company.isNotBlank()) CompanyRuleButton(companyRule, editCompanyRule)
                         }
@@ -120,7 +121,12 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
             } }
             if (info != null || job.workType.isNotBlank()) item(key = "facts") {
                 DetailCard {
-                    val primary = listOf("اندازه شرکت", "نوع همکاری", "سطح شغلی")
+                    val levelLabel = when {
+                        fields.any { it.first == "سطح شغلی" } -> "سطح شغلی"
+                        fields.any { it.first == "حداقل سابقه کار" } -> "حداقل سابقه کار"
+                        else -> "سطح شغلی"
+                    }
+                    val primary = listOf("اندازه شرکت", "نوع همکاری", levelLabel)
                     val secondary = listOf("جنسیت", "وب‌سایت شرکت")
                     fun value(label: String) = fields.firstOrNull { it.first == label }?.second
                         ?: if (label == "نوع همکاری") workLabel(job) else "نامشخص"
@@ -142,6 +148,12 @@ internal fun DetailScreen(job: JobRow, app: ApplicationRow?, detail: JobberViewM
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
+                }
+            }
+            if (!info?.companyDescription.isNullOrBlank()) item(key = "company-description") {
+                DetailCard {
+                    JobText("معرفی شرکت", style = MaterialTheme.typography.titleMedium)
+                    JobText(info?.companyDescription.orEmpty(), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             item(key = "description") {
@@ -222,7 +234,7 @@ internal fun analysisPrompt(job: JobRow, info: JobDetails?, jalali: Boolean): St
     appendLine("لطفاً مسئولیت‌ها، شرایط احراز، اختیارات، حقوق، محل کار، ریسک‌ها و ارزش ارسال رزومه را بررسی کن. اگر اطلاعات کافی از سابقه و اهداف شغلی من داری، میزان تطابق را هم ارزیابی کن؛ در غیر این صورت اطلاعات شخصی یا شغلی مرا حدس نزن.")
     appendLine()
     appendLine("عنوان: ${job.title}")
-    appendLine("شرکت: ${job.company}")
+    appendLine("شرکت: ${info?.companyName?.takeIf { it.isNotBlank() } ?: job.company}")
     appendLine("منبع: ${sourceLabel(job.source)}")
     appendLine("لینک: ${job.url}")
     appendLine("محل: ${listOf(job.city, job.region).filter { it.isNotBlank() }.joinToString("، ")}")
@@ -231,6 +243,7 @@ internal fun analysisPrompt(job: JobRow, info: JobDetails?, jalali: Boolean): St
     if (job.posted.isNotBlank()) appendLine("انتشار: ${JobDates.posted(job.posted, jalali)}")
     job.daysLeft?.let { appendLine("روز باقی‌مانده در آخرین دریافت: $it") }
     info?.fields?.forEach { (label, value) -> appendLine("$label: $value") }
+    if (!info?.companyDescription.isNullOrBlank()) appendLine("\nمعرفی شرکت:\n${info?.companyDescription}")
     if (!info?.description.isNullOrBlank()) appendLine("\nشرح شغل:\n${info?.description}")
     if (!info?.requirements.isNullOrBlank()) appendLine("\nشرایط احراز:\n${info?.requirements}")
     if (info == null) appendLine("جزئیات تکمیلی در زمان ارسال دریافت نشده است.")
