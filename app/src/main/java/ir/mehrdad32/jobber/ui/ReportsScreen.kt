@@ -99,7 +99,7 @@ internal fun ReportsScreen(
     val jalali = dashboard.jalali
     key(section, dashboard.period.name, dashboard.source) {
         LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(periodScroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -116,8 +116,18 @@ internal fun ReportsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("خلاصه", "منابع", "شرکت‌ها").forEachIndexed { index, label ->
-                            if (section == index) Button(onClick = { section = index }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { JobText(label) }
-                            else OutlinedButton(onClick = { section = index }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { JobText(label) }
+                            if (section == index) Button(
+                                onClick = { section = index },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(vertical = 9.dp, horizontal = 6.dp)
+                            ) { JobText(label) }
+                            else OutlinedButton(
+                                onClick = { section = index },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(vertical = 9.dp, horizontal = 6.dp)
+                            ) { JobText(label) }
                         }
                     }
                 }
@@ -212,9 +222,14 @@ internal fun ReportsScreen(
 
 @Composable
 private fun ReportCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             JobText(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             content()
         }
@@ -223,8 +238,13 @@ private fun ReportCard(title: String, content: @Composable ColumnScope.() -> Uni
 
 @Composable
 private fun ReportKpi(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             JobText(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             JobText(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         }
