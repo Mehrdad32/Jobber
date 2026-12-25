@@ -41,8 +41,8 @@ internal fun plainHtml(value: String): String {
     return output.toString()
         .replace('\u00A0', ' ')
         .replace(Regex("[\\t\\x0B\\f\\r ]+"), " ")
-        .replace(Regex(" *\\n *"), "\\n")
-        .replace(Regex("\\n{3,}"), "\\n\\n")
+        .replace(Regex(" *\\n *"), "\n")
+        .replace(Regex("\\n{3,}"), "\n\n")
         .trim()
 }
 
