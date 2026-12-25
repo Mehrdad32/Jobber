@@ -49,8 +49,13 @@ interface JobProvider {
     suspend fun details(externalId: String): JobDetails = error("جزئیات آنلاین در این منبع پشتیبانی نمی‌شود")
 }
 
-data class JobDetails(val description: String = "", val requirements: String = "",
-    val fields: List<Pair<String, String>> = emptyList())
+data class JobDetails(
+    val description: String = "",
+    val requirements: String = "",
+    val fields: List<Pair<String, String>> = emptyList(),
+    val companyName: String = "",
+    val companyDescription: String = ""
+)
 
 fun sourceLabel(source: String) = when(source) {
     "jobvision" -> "جاب‌ویژن"
