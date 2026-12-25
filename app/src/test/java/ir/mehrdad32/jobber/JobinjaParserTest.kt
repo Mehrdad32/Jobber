@@ -92,7 +92,7 @@ class JobinjaParserTest {
         assertEquals("تمام وقت", fields["نوع همکاری"])
         assertEquals("سه تا شش سال", fields["حداقل سابقه کار"])
         assertEquals("توافقی", fields["حقوق"])
-        assertEquals("cac Design acquisition", fields["مهارت‌های مورد نیاز"])
+        assertEquals("cac، Design، acquisition", fields["مهارت‌های مورد نیاز"])
         assertEquals("مهم نیست", fields["جنسیت"])
         assertEquals("مهم نیست", fields["وضعیت نظام وظیفه"])
         assertEquals("کارشناسی", fields["حداقل مدرک تحصیلی"])
