@@ -71,6 +71,7 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
               open: (String) -> Unit, share: (String) -> Unit, askChatGPT: (String) -> Unit,
               reminderIncoming: String? = null, consumeReminder: () -> Unit = {}) {
     val jobs by vm.jobs.collectAsStateWithLifecycle()
+    val listData by vm.listState.collectAsStateWithLifecycle()
     val reminders by vm.reminderStore.state.collectAsStateWithLifecycle()
     val reminderMap = reminders.associateBy { it.jobKey }
     var reminderHub by rememberSaveable { mutableStateOf(false) }
@@ -160,29 +161,34 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
             detailKey = target; reminderHub = true; consumeReminder()
         }
     }
-    val appMap = applications.associateBy { it.jobKey }
+    val appMap = listData.appByJobKey
     val detailRow = jobs.firstOrNull { it.key == detailKey }
     LaunchedEffect(detailRow?.key) { detailRow?.let { vm.loadDetails(it) } }
     BackHandler(detailKey != null) { detailKey = null }
-    val unfilteredRadar = jobs.filter { it.source != "manual" && scan.snapshot.includes(it.source, it.key) &&
-        (!config.hideSeen || !it.reviewed) && JobFilter.matches(it.job(), config) }
-    val radar = unfilteredRadar.filter { companyRules.allows(it.company) }
+    val unfilteredRadar = listData.unfilteredRadar
+    val radar = listData.radar
     val companyHiddenCount = unfilteredRadar.size - radar.size
-    val visibleRadar = remember(radar, radarView, appMap.keys, geo, resolver) {
-        radar.applyRadarView(radarView, appMap.keys, geo.home != null) { resolver.resolve(it.job())?.km }
-    }
-    val stored = jobs.filter { it.bookmarked }
+    val visibleRadar = listData.visibleRadar
+    val stored = listData.bookmarked
     val dashboard = if (tab == JobberTab.REPORTS && detailRow == null) {
         rememberReportDashboard(jobs, applications, events, reminders, visibleRadar, config.jalali, reportPeriod, reportSource)
     } else null
-    val displayed = when (tab) {
-        JobberTab.RADAR -> visibleRadar
-        JobberTab.REPORTS -> emptyList()
-        JobberTab.APPLICATIONS -> jobs.filter { it.key in appMap }.sortedByDescending { appMap[it.key]?.updatedAt }
-        JobberTab.SAVED -> stored
-        JobberTab.COMPANIES -> jobs.filter { companyFilter != null && it.company == companyFilter }
-    }.filter { tab != JobberTab.RADAR || sourceFilter == "all" || it.source == sourceFilter }
-        .filter { query.isBlank() || normalize((it.title + " " + it.company + " " + it.region).asciiDigits()).contains(normalize(query.asciiDigits())) }
+    val displayed = remember(
+        tab, visibleRadar, listData.applicationJobs, stored, listData.companies,
+        companyFilter, sourceFilter, query
+    ) {
+        val base = when (tab) {
+            JobberTab.RADAR -> visibleRadar
+            JobberTab.REPORTS -> emptyList()
+            JobberTab.APPLICATIONS -> listData.applicationJobs
+            JobberTab.SAVED -> stored
+            JobberTab.COMPANIES -> listData.companies
+                .firstOrNull { it.name == companyFilter }?.jobs.orEmpty()
+        }
+        base.filter { tab != JobberTab.RADAR || sourceFilter == "all" || it.source == sourceFilter }
+            .filter { query.isBlank() || normalize((it.title + " " + it.company + " " + it.region).asciiDigits())
+                .contains(normalize(query.asciiDigits())) }
+    }
 
     JobberTheme {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -321,8 +327,10 @@ fun JobberApp(vm: JobberViewModel, incoming: String?, consumeIncoming: () -> Uni
                         }
                     }
                     if (tab == JobberTab.COMPANIES && companyFilter == null) {
-                        val companies = jobs.filter { it.company.isNotBlank() }.groupBy { it.company }.toSortedMap()
-                        items(companies.entries.filter { normalize(it.key.asciiDigits()).contains(normalize(query.asciiDigits())) }.toList(), key = { it.key }) { (name, rows) ->
+                        val companies = listData.companies
+                        items(companies.filter { normalize(it.name.asciiDigits()).contains(normalize(query.asciiDigits())) }, key = { it.name }) { company ->
+                            val name = company.name
+                            val rows = company.jobs
                             Card(onClick = { companyFilter = name; query = "" }, modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
