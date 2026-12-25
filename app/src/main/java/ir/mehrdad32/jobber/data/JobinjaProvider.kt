@@ -59,26 +59,86 @@ class JobinjaProvider : JobProvider {
             parseJobinja(get(builder.build()))
         }
 
+
     override suspend fun details(externalId: String): JobDetails = withContext(Dispatchers.IO) {
         require(externalId.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9]{3,12}")))
         val (company, token) = externalId.split('/')
         val doc = get("https://jobinja.ir/companies/$company/jobs/$token".toHttpUrl())
-        val ld = doc.select("script[type=application/ld+json]").mapNotNull { tag ->
-            runCatching { JSONObject(tag.data()) }.getOrNull()
-        }.firstOrNull { it.optString("@type") == "JobPosting" || it.has("description") }
-        val fields = doc.select("ul.c-infoBox li.c-infoBox__item").mapNotNull { row ->
-            val label = row.selectFirst(".c-infoBox__itemTitle")?.text().orEmpty()
-            val value = row.text().removePrefix(label).trim()
-            if (label.isBlank() || value.isBlank()) null else label to value
-        }.toMutableList()
-        if (doc.text().contains("این آگهی منقضی شده است")) fields.add("وضعیت آگهی" to "منقضی")
-        val description = ld?.optString("description").orEmpty()
-        require(ld != null || fields.isNotEmpty()) { "Unrecognized Jobinja detail page" }
-        JobDetails(description = plainHtml(description), fields = fields)
+        parseJobinjaDetails(doc)
     }
 }
 
-private val jobPath = Regex("/companies/([A-Za-z0-9][A-Za-z0-9_.-]*)/jobs/([A-Za-z0-9]{3,12})(?![A-Za-z0-9])")
+internal fun parseJobinjaDetails(doc: Document): JobDetails {
+    val jobPosting = doc.select("script[type=application/ld+json]").mapNotNull { tag ->
+        runCatching { JSONObject(tag.data()) }.getOrNull()
+    }.firstOrNull { it.optString("@type") == "JobPosting" }
+    val organization = jobPosting?.optJSONObject("hiringOrganization")
+
+    val fields = linkedMapOf<String, String>()
+    fun add(label: String, value: String?) {
+        val clean = value.orEmpty().replace(Regex("\\s+"), " ").trim()
+        if (label.isNotBlank() && clean.isNotBlank()) fields.putIfAbsent(label, clean)
+    }
+
+    // Both the primary facts and the requirements list use c-infoBox items.
+    doc.select("ul.c-infoBox li.c-infoBox__item").forEach { row ->
+        val label = row.selectFirst(".c-infoBox__itemTitle")?.text().orEmpty().trim()
+        val value = row.selectFirst(".tags")?.text()
+            ?: row.text().removePrefix(label)
+        add(label, value)
+    }
+
+    // Company details live in the page header, outside the job's c-infoBox.
+    val companyHeader = doc.selectFirst(".c-companyHeader__info")
+    val companyName = companyHeader?.selectFirst(".c-companyHeader__name")?.text().orEmpty()
+        .ifBlank { organization?.optString("name").orEmpty() }
+    var companyWebsite = ""
+    var companyIndustry = ""
+
+    doc.select(".c-companyHeader__metaItem").forEach { item ->
+        val text = item.text().replace(Regex("\\s+"), " ").trim()
+        val founded = Regex("""^ت[اأ]سیس\\s+در\\s*(.+)$""").find(text)?.groupValues?.getOrNull(1)
+        if (!founded.isNullOrBlank()) add("سال تأسیس شرکت", founded)
+        if (text.contains("نفر")) add("اندازه شرکت", text)
+
+        val link = item.selectFirst("a[href]") ?: return@forEach
+        val href = link.absUrl("href").ifBlank { link.attr("href") }.trim()
+        if (href.contains("/company/list/", ignoreCase = true)) {
+            companyIndustry = link.text().trim()
+        } else if (href.startsWith("https://", true) || href.startsWith("http://", true)) {
+            companyWebsite = href
+        }
+    }
+
+    add("صنعت شرکت", companyIndustry)
+    add("وب‌سایت شرکت", companyWebsite.ifBlank { organization?.optString("sameAs").orEmpty() })
+    doc.selectFirst(".c-companyHeader__navigatorOpenJobs")?.text()?.let {
+        add("فرصت‌های شغلی فعال", it)
+    }
+
+    // Structured metadata is a fallback when a visible field is absent.
+    if ("نوع همکاری" !in fields) {
+        val employment = when (jobPosting?.optString("employmentType").orEmpty().uppercase()) {
+            "FULL_TIME" -> "تمام وقت"
+            "PART_TIME" -> "پاره‌وقت"
+            "CONTRACTOR" -> "قراردادی"
+            "TEMPORARY" -> "موقت"
+            "INTERN" -> "کارآموزی"
+            else -> ""
+        }
+        add("نوع همکاری", employment)
+    }
+
+    val descriptionHtml = jobPosting?.optString("description").orEmpty()
+        .ifBlank { doc.selectFirst(".s-jobDesc")?.html().orEmpty() }
+    val companyDescription = organization?.optString("description").orEmpty()
+    return JobDetails(
+        description = plainHtml(descriptionHtml),
+        fields = fields.toList(),
+        companyName = companyName,
+        companyDescription = plainHtml(companyDescription)
+    )
+} = Regex("/companies/([A-Za-z0-9][A-Za-z0-9_.-]*)/jobs/([A-Za-z0-9]{3,12})(?![A-Za-z0-9])")
 
 internal fun parseJobinja(doc: Document): JobPage {
     val countText = doc.selectFirst(".c-jobSearchState__numberOfResultsEcho")?.text()?.asciiDigits().orEmpty()
