@@ -1,6 +1,5 @@
 package ir.mehrdad32.jobber.data
 
-import org.jsoup.Jsoup
 import ir.mehrdad32.jobber.domain.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,40 +12,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-internal fun plainHtml(value: String): String {
-    val body = Jsoup.parseBodyFragment(value).body()
-    val output = StringBuilder()
-    val blockTags = setOf("address", "article", "blockquote", "div", "h1", "h2", "h3",
-        "h4", "h5", "h6", "li", "ol", "p", "section", "ul")
-
-    fun appendNode(node: org.jsoup.nodes.Node) {
-        when (node) {
-            is org.jsoup.nodes.TextNode -> output.append(node.wholeText())
-            is org.jsoup.nodes.Element -> {
-                val tag = node.normalName()
-                if (tag == "br") {
-                    output.append('\n')
-                    return
-                }
-                val isBlock = tag in blockTags
-                if (isBlock && output.isNotEmpty() && output.last() != '\n') output.append('\n')
-                if (tag == "li") output.append("• ")
-                node.childNodes().forEach(::appendNode)
-                if (isBlock && (output.isEmpty() || output.last() != '\n')) output.append('\n')
-            }
-        }
-    }
-
-    body.childNodes().forEach(::appendNode)
-    return output.toString()
-        .replace('\u00A0', ' ')
-        .replace(Regex("[\\t\\x0B\\f\\r ]+"), " ")
-        .replace(Regex(" *\\n *"), "\n")
-        .replace(Regex("\\n{3,}"), "\n\n")
-        .trim()
-}
-
-class IranTalentProvider : JobProvider {
+internal fun plainHtml(r : JobProvider {
     override val source = "irantalent"
     private val client = OkHttpClient.Builder().addInterceptor(NetworkDiagnostics.interceptor(source)).connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
